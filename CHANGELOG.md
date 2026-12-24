@@ -5,7 +5,7 @@ All notable changes to Lyra are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.5] - 2026-12-24
 
 ### Fixed
 - Lyra no longer crashes on the few songs that Apple does not offer as a stream. It cannot play them, and now says so (#47).
