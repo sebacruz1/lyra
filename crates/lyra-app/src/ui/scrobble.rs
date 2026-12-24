@@ -46,7 +46,7 @@ fn disconnected_body(s: &Lyra, w: f32, t: Theme) -> El {
         .center_y()
         .child(
             kit::label_wrap(
-                "Create a free Last.fm API account at last.fm/api/account/create, then enter your API key and shared secret.",
+                "Enter your Last.fm API key and shared secret. Last.fm only lets Pro subscribers create new keys, but a key you already have works without Pro.",
                 theme::SMALL,
                 t.text2,
             )

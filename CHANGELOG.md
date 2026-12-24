@@ -5,6 +5,11 @@ All notable changes to Lyra are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Settings no longer says that Last.fm API keys are free. Last.fm now only lets Pro subscribers create new ones, but keys that already exist keep working (#48).
+
 ## [0.6.5] - 2026-12-24
 
 ### Fixed
