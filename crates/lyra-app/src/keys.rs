@@ -20,6 +20,10 @@ pub fn on_key_capture(s: &mut Lyra, e: &KeyEvent, tx: &mut Tx) -> bool {
     if tx.text_focused() || e.mods.ctrl || e.mods.cmd || e.mods.alt || e.mods.shift {
         return false;
     }
+    // In the font menu, Space picks the font.
+    if s.font_menu.is_some_and(|menu| menu.is_shown(s)) {
+        return false;
+    }
     if matches!(&e.key, Key::Text(t) if t == " ") {
         if !tx.key_repeat() {
             s.toggle_play();
@@ -78,6 +82,10 @@ pub fn on_key(s: &mut Lyra, e: &KeyEvent, tx: &mut Tx) -> bool {
         return false;
     }
     let ctrl = e.mods.cmd || e.mods.ctrl;
+    // Keys the open font menu has no use for must not control what is behind it.
+    if e.key != Key::Escape && !ctrl && s.font_menu.is_some_and(|menu| menu.is_shown(s)) {
+        return true;
+    }
     match &e.key {
         Key::Text(t) if t == " " => s.toggle_play(),
         Key::Text(t) if t == "/" && !s.mini.active && !s.has_open_modal() => {

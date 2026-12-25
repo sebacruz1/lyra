@@ -116,6 +116,8 @@ fn font_row(
         .label(name)
         .checked(on)
         .focusable(true)
+        .focus_selected(on)
+        .focus_highlight(t.glass.hover)
         .hover(t.glass.hover)
         .press(t.press)
         .on_press(move |s: &mut Lyra, tx: &mut Tx| {

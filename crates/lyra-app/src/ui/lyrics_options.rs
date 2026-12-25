@@ -419,9 +419,14 @@ mod tests {
         rt.frame(2.1);
         assert_eq!(rt.state.volume, 0.5, "arrows move through the list");
         assert_eq!(rt.state.lyrics_font, theme::LyricsFont::Sans);
+        press(&mut rt, rune::Key::Right);
+        press(&mut rt, rune::Key::Text("l".into()));
+        rt.frame(2.15);
+        assert_eq!(rt.state.mini.panel, Panel::Lyrics, "shortcuts wait");
         press(&mut rt, rune::Key::Enter);
         rt.frame(2.2);
-        assert_ne!(rt.state.lyrics_font, theme::LyricsFont::Sans);
+        // The first Down shows where the list is, the second moves on.
+        assert_eq!(rt.state.lyrics_font, theme::LyricsFont::Serif);
         assert_eq!(rt.state.font_menu, None);
 
         rt.click("lyrics-options-font-menu");
