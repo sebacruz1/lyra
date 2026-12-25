@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-25
+
 ### Fixed
 - Songs that Apple does not offer as a stream now play, in AAC at 256 kbps. Apple only has them as a file, which Lyra can now open. You can also download them (#54, #47).
 - Downloaded Apple Music songs play in Offline Mode after you restart Lyra, in every quality. Lyra lost their keys when it closed and asked you to connect again. Songs you downloaded before this update need one more connection.
