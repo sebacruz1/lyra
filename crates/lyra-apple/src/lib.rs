@@ -3712,7 +3712,7 @@ mod network_and_cache_tests {
         let genres_json = r#"{"data":[{"id":"sg.1","type":"station-genres","attributes":{"name":"Pop"}},{"id":"sg.2","type":"station-genres","attributes":{"name":"Rock"}}]}"#;
         let genre_stations_json = r#"{"data":[{"id":"ra.g","type":"stations","attributes":{"name":"Genre Radio","isLive":false,"playParams":{"format":"tracks"}}}]}"#;
         let server = FakeAmp::start(move |_, path, _| {
-            thread::sleep(Duration::from_millis(35));
+            thread::sleep(Duration::from_millis(120));
             if path.contains("apple-music-live-radio") {
                 Some((200, live_json.into()))
             } else if path.contains("personal") {
@@ -3737,7 +3737,8 @@ mod network_and_cache_tests {
         assert_eq!(radio.genres[0].stations.len(), 1);
         assert_eq!(radio.genres[1].stations.len(), 1);
         assert_eq!(server.total_requests(), 6);
-        assert!(elapsed_ms < 190, "radio was not parallel: {elapsed_ms}ms");
+        // One after another, the six requests take 720 ms.
+        assert!(elapsed_ms < 650, "radio was not parallel: {elapsed_ms}ms");
 
         server.clear_requests();
         assert_eq!(client.radio().unwrap().genres.len(), 2);
