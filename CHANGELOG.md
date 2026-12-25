@@ -7,6 +7,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Album and playlist covers no longer flicker or go blank for a moment when you scroll, stop scrolling or come back to the window.
+
 ## [0.6.6] - 2026-12-25
 
 ### Fixed
