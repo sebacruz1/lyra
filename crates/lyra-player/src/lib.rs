@@ -756,6 +756,8 @@ struct Prefetched {
     /// Bumped by every prefetch and whenever the account or credentials change. A
     /// prefetch stores its tracks only if nothing bumped it after it started.
     generation: u64,
+    /// The settings the newest prefetch was made with.
+    request: PlaybackPref,
     tracks: HashMap<(String, PlaybackPref), StreamTrack>,
     /// The track the newest prefetch said plays next.
     next: Option<String>,
@@ -2317,15 +2319,16 @@ impl NativePlayback {
         pref: PlaybackPref,
         resolve: impl Fn(&str, PlaybackPref) -> Result<StreamTrack> + Send + 'static,
     ) -> Result<()> {
-        let claim = self.claim_prefetch(false);
+        let claim = self.claim_prefetch(pref, false);
         self.spawn_prefetch(claim, upcoming, pref, resolve)
     }
 
     /// Supersedes every earlier prefetch: only the newest one stores its tracks.
     /// `forget` also drops the next song that was found.
-    fn claim_prefetch(&self, forget: bool) -> u64 {
+    fn claim_prefetch(&self, request: PlaybackPref, forget: bool) -> u64 {
         let mut cache = lock(&self.resolved);
         cache.generation += 1;
+        cache.request = request;
         if forget {
             cache.next = None;
             cache.head = None;
@@ -2512,7 +2515,7 @@ impl Playback for NativePlayback {
         let in_use = self.pref_in_use(pref);
         let ask = in_use.is_none() && pref.needs_output();
         // Claim before reading the tokens, so changing them later supersedes this prefetch.
-        let claim = self.claim_prefetch(ask);
+        let claim = self.claim_prefetch(pref, ask);
         if ask && let PlaybackState::Active(c) = &*lock(&self.state) {
             c.bridge.clear_pending();
         }
@@ -3620,7 +3623,7 @@ mod tests {
     #[test]
     fn late_prefetch_claim_cannot_change_the_next_track() {
         let pb = playback();
-        let old = pb.claim_prefetch(false);
+        let old = pb.claim_prefetch(HIGH_PREF, false);
         let ok = |_: &str, _: PlaybackPref| Ok(resolved_track());
         pb.prefetch_with(&queue(&["new"]), HIGH_PREF, ok).unwrap();
         pb.spawn_prefetch(old, &queue(&["old"]), HIGH_PREF, |_, _| unreachable!())

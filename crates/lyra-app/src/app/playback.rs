@@ -1061,7 +1061,7 @@ impl Lyra {
             .min()
     }
 
-    fn fail_playback(&mut self, toast: Option<String>) -> bool {
+    pub(super) fn fail_playback(&mut self, toast: Option<String>) -> bool {
         if self.status.state == PlayerState::Error {
             return false;
         }

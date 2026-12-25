@@ -445,8 +445,9 @@ impl Prebuffer {
         None
     }
 
+    /// The settings the next song was found with.
     fn request(&self) -> PlaybackPref {
-        lock(&self.live).renditions.request
+        lock(&self.resolver.resolved).request
     }
 
     /// Whether `next` was picked for the output that plays now. It can differ since the playing

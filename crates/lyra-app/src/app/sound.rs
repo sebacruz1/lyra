@@ -1,8 +1,8 @@
 //! Audio quality, output device picker, equalizer, and Song "Get Info" sheet.
 
 use lyra_core::{
-    DEFAULT_VOCAL_LEVEL, EqualizerPreset, LoudnessSettings, QualityPref, SingAlongSettings,
-    SpatialMode, Track, TransitionMode,
+    DEFAULT_VOCAL_LEVEL, EqualizerPreset, LoudnessSettings, PlayerState, QualityPref,
+    SingAlongSettings, SpatialMode, Track, TransitionMode,
 };
 
 use super::{Load, Lyra};
@@ -351,6 +351,7 @@ impl Lyra {
             }
         }
         self.save_soon();
+        let play = self.play_seq;
         self.spawn(
             "set output device",
             move |be| {
@@ -358,7 +359,7 @@ impl Lyra {
                 let list = be.playback.output_devices().ok();
                 (res, list)
             },
-            |s, (res, list)| {
+            move |s, (res, list)| {
                 match res {
                     Ok(()) => {
                         s.output_error = None;
@@ -368,7 +369,13 @@ impl Lyra {
                         // The next song may need another rendition here too.
                         s.prefetch();
                     }
-                    Err(e) => s.output_error = Some(e.to_string()),
+                    Err(e) => {
+                        s.output_error = Some(e.to_string());
+                        // The song was still opening, and moving it here is what failed.
+                        if play == s.play_seq && s.status.state == PlayerState::Loading {
+                            s.fail_playback(Some(e.to_string()));
+                        }
+                    }
                 }
                 true
             },
