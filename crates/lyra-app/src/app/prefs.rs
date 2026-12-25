@@ -112,6 +112,8 @@ pub struct Saved {
     pub quality: QualityPref,
     /// Prefer Dolby Atmos (`ec-3`) when a track offers it, falling back to [`Self::quality`].
     pub dolby_atmos: bool,
+    /// Play Dolby Atmos only in surround or as Headphone Spatial Audio.
+    pub atmos_spatial_only: bool,
     /// Binaural 7.1.4 HRTF rendering for Dolby Atmos on 2-channel outputs.
     pub spatial_audio: SpatialMode,
     pub sidebar_open: bool,
@@ -194,6 +196,7 @@ impl Default for Saved {
             scrobble_enabled: true,
             quality: QualityPref::HiResLossless,
             dolby_atmos: false,
+            atmos_spatial_only: false,
             spatial_audio: SpatialMode::Auto,
             sidebar_open: true,
             media_cache_gib: 2,
@@ -251,6 +254,7 @@ impl Lyra {
             scrobble_enabled: self.lastfm.enabled,
             quality: self.pref,
             dolby_atmos: self.dolby_atmos,
+            atmos_spatial_only: self.atmos_spatial_only,
             spatial_audio: self.spatial_audio,
             sidebar_open: self.sidebar_open,
             media_cache_gib: self.media_cache_gib,
@@ -370,6 +374,7 @@ pub fn saved_from_value(value: &serde_json::Value) -> Saved {
         volume: field!(volume).clamp(0.0, 1.0),
         quality: field!(quality),
         dolby_atmos: field!(dolby_atmos),
+        atmos_spatial_only: field!(atmos_spatial_only),
         spatial_audio: field!(spatial_audio),
         sidebar_open: field!(sidebar_open),
         media_cache_gib: field!(media_cache_gib).min(10),
@@ -557,6 +562,7 @@ mod tests {
     #[test]
     fn dolby_atmos_defaults_off_and_round_trips() {
         assert!(!saved_from_value(&serde_json::json!({})).dolby_atmos);
+        assert!(!saved_from_value(&serde_json::json!({})).atmos_spatial_only);
         assert!(!saved_from_value(&serde_json::json!({"dolby_atmos": "yes"})).dolby_atmos);
         assert_eq!(
             saved_from_value(&serde_json::json!({})).spatial_audio,
@@ -568,11 +574,12 @@ mod tests {
         );
         let saved = Saved {
             dolby_atmos: true,
+            atmos_spatial_only: true,
             spatial_audio: SpatialMode::On,
             ..Saved::default()
         };
         let back = saved_from_value(&serde_json::to_value(saved).unwrap());
-        assert!(back.dolby_atmos);
+        assert!(back.dolby_atmos && back.atmos_spatial_only);
         assert_eq!(back.spatial_audio, SpatialMode::On);
     }
 

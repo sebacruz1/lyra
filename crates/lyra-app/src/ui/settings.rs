@@ -1443,6 +1443,17 @@ fn quality_card(s: &Lyra, t: Theme) -> El {
             Lyra::toggle_dolby_atmos,
         ));
     if s.dolby_atmos {
+        c = c.child(kit::divider_subtle(t).key("atmos-spatial-sep")).child(
+            toggle_row(
+                "atmos-spatial-switch",
+                "Only with surround or Spatial Audio",
+                "Play Dolby Atmos on 5.1 and 7.1 outputs, and on headphones with Headphone Spatial Audio. Stereo outputs get the quality above.",
+                s.atmos_spatial_only,
+                t,
+                Lyra::toggle_atmos_spatial_only,
+            )
+            .key("atmos-spatial-row"),
+        );
         let spatial = segmented_choice(
             "spatial-audio",
             s.spatial_audio,

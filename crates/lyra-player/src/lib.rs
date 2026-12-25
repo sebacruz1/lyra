@@ -2133,6 +2133,9 @@ impl NativePlayback {
             self.retire(old);
             stamp
         };
+        let pref = self.pref_for_output(pref, || {
+            self.track_gen.load(Ordering::Acquire) != stamp.track
+        });
         let id = track.id.clone();
         let resolver = self.resolver();
         let clear_resolving = |e| {
@@ -2184,6 +2187,24 @@ impl NativePlayback {
             stamp,
             replay,
         )
+    }
+
+    /// Settles "Dolby Atmos only with surround or Spatial Audio" for the output that plays now.
+    pub(crate) fn pref_for_output(
+        &self,
+        pref: PlaybackPref,
+        superseded: impl FnMut() -> bool,
+    ) -> PlaybackPref {
+        if !pref.dolby_atmos || !pref.spatial_only {
+            return pref.for_output(true);
+        }
+        let devices = DeviceCheck::spawn(Some(&self.signal), || {
+            lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok()
+        })
+        .wait(superseded);
+        let target = lock(&self.settings).device.clone();
+        let layout = devices.atmos_layout(target.as_deref(), pref.spatial);
+        pref.for_output(layout != ChannelLayout::Stereo)
     }
 
     #[cfg(test)]
@@ -2401,6 +2422,7 @@ impl Playback for NativePlayback {
     fn prefetch(&self, upcoming: &[Track], pref: PlaybackPref) -> Result<()> {
         // Claim before reading the tokens, so changing them later supersedes this prefetch.
         let claim = self.claim_prefetch();
+        let pref = self.pref_for_output(pref, || lock(&self.resolved).generation != claim);
         let offline = self.offline_mode();
         let creds = (!offline).then(|| self.tokens().ok()).flatten();
         let store = self.store.clone();

@@ -45,6 +45,15 @@ impl Lyra {
 
     pub fn toggle_dolby_atmos(&mut self) {
         self.dolby_atmos = !self.dolby_atmos;
+        self.apply_dolby_atmos();
+    }
+
+    pub fn toggle_atmos_spatial_only(&mut self) {
+        self.atmos_spatial_only = !self.atmos_spatial_only;
+        self.apply_dolby_atmos();
+    }
+
+    fn apply_dolby_atmos(&mut self) {
         self.save_soon();
         self.prefetch();
         // Reopen the session at the same spot so Dolby Atmos applies right away.
@@ -355,6 +364,10 @@ impl Lyra {
                         s.output_error = None;
                         if let Some(devices) = list {
                             s.output_devices = Load::Ready(devices);
+                        }
+                        // The new output may play Atmos spatially where the old one did not.
+                        if s.dolby_atmos && s.atmos_spatial_only {
+                            s.apply_dolby_atmos();
                         }
                     }
                     Err(e) => s.output_error = Some(e.to_string()),
@@ -671,6 +684,16 @@ mod tests {
         );
         s.set_spatial_audio(SpatialMode::Off);
         assert!(!s.quality.as_ref().unwrap().spatial);
+
+        // "Only with surround or Spatial Audio" plays Lossless in stereo and Atmos on headphones.
+        s.toggle_atmos_spatial_only();
+        assert!(s.quality.as_ref().unwrap().is_lossless());
+        s.set_spatial_audio(SpatialMode::On);
+        assert!(s.quality.as_ref().unwrap().spatial);
+        s.set_spatial_audio(SpatialMode::Off);
+        assert!(s.quality.as_ref().unwrap().is_lossless());
+        s.toggle_atmos_spatial_only();
+        assert!(s.quality.as_ref().unwrap().is_atmos());
 
         // Non-Atmos track falls back to the selected stereo quality.
         s.next();

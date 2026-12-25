@@ -7,6 +7,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Settings can keep Dolby Atmos for outputs that make it spatial. With "Only with surround or Spatial Audio" on, Atmos plays on 5.1 and 7.1 outputs and on headphones with Headphone Spatial Audio. Stereo outputs get the quality you chose.
+
 ### Fixed
 - Album and playlist covers no longer flicker or go blank for a moment when you scroll, stop scrolling or come back to the window.
 

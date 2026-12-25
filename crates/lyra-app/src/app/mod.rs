@@ -373,6 +373,7 @@ pub struct Lyra {
     pub quality: Option<StreamQuality>,
     pub pref: QualityPref,
     pub dolby_atmos: bool,
+    pub atmos_spatial_only: bool,
     pub spatial_audio: SpatialMode,
     pub progress: Progress,
     /// The AutoMix overlap being heard, while it lasts.
@@ -703,6 +704,7 @@ impl Lyra {
             quality: None,
             pref: saved.quality,
             dolby_atmos: saved.dolby_atmos,
+            atmos_spatial_only: saved.atmos_spatial_only,
             spatial_audio: saved.spatial_audio,
             progress: Progress::default(),
             mix: None,
@@ -822,7 +824,10 @@ impl Lyra {
 
     /// Current streaming preference combining stereo quality, Dolby Atmos, and Spatial Audio.
     pub fn playback_pref(&self) -> PlaybackPref {
-        PlaybackPref::with_spatial(self.pref, self.dolby_atmos, self.spatial_audio)
+        PlaybackPref {
+            spatial_only: self.atmos_spatial_only,
+            ..PlaybackPref::with_spatial(self.pref, self.dolby_atmos, self.spatial_audio)
+        }
     }
 
     // ── Appearance & custom themes ───────────────────────────────────────────
