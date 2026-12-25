@@ -2,6 +2,41 @@
 const $ = id => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
+function screenshots() {
+  const screen = $("screen");
+  const libraryAlt = screen.alt;
+  const views = document.querySelector(".views");
+  for (const button of views.children) {
+    button.onclick = () => {
+      screen.src = `images/${button.dataset.view}.webp`;
+      screen.alt = button.dataset.alt || libraryAlt;
+      $("enlarge").href = screen.src;
+      for (const view of views.children) view.setAttribute("aria-pressed", String(view === button));
+    };
+  }
+  views.hidden = false;
+
+  const dialog = $("screenshot");
+  const full = new Image();
+  // On portrait screens the enlarged image can be panned horizontally.
+  full.onload = () => {
+    dialog.scrollLeft = (dialog.scrollWidth - dialog.clientWidth) / 2;
+  };
+  dialog.append(full);
+  for (const link of document.querySelectorAll(".zoom")) {
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      full.src = link.href;
+      full.alt = link.querySelector("img").alt;
+      dialog.showModal();
+    };
+  }
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+}
+
 function lyricsPreview() {
   const panel = document.querySelector(".preview");
   const list = panel.querySelector(".verses");
@@ -209,5 +244,6 @@ function equalizer() {
   document.querySelector(".eq").hidden = false;
 }
 
+screenshots();
 lyricsPreview();
 equalizer();

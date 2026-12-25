@@ -135,9 +135,5 @@ function setupPlayer(bar) {
   observer.observe(document.body);
   tracks.forEach(section => observer.observe(section));
 
-  const highlight = new IntersectionObserver(entries => {
-    for (const entry of entries) entry.target.classList.toggle("away", !entry.isIntersecting);
-  }, { rootMargin: "-100px 0px -160px" });
-  document.querySelectorAll(".block h2").forEach(heading => highlight.observe(heading));
   measure();
 }

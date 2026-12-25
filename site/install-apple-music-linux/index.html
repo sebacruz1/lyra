@@ -28,7 +28,7 @@
  "url": "https://vekhyat.github.io/lyra/install-apple-music-linux/",
  "image": "https://vekhyat.github.io/lyra/og.png",
  "datePublished": "2026-12-23",
- "dateModified": "2026-12-23",
+ "dateModified": "2026-12-25",
  "author": {
   "@type": "Person",
   "name": "Vekhyat Jain",
@@ -40,19 +40,21 @@
 </head>
 <body>
 <header class="site-head wrap">
-  <a class="brand" href="../" aria-label="Lyra homepage"><svg viewBox="0 0 82 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d=" M1 1H8.5V20H20V26H1Z"/> <path fill="currentColor" fill-rule="evenodd" transform="translate(6 0)" d=" M10 8H17.5L23.2 20.2L28.5 8H36L26.4 28.3C24.4 32.5 22.1 34 16.8 34H12V29H16.1C18.3 29 19 28.5 19.6 26.8Z M37 8H43.7V12C45.2 8.9 48.1 7.4 53 7.6V13.6C47.5 13 44 14.7 44 19.5V26H37Z M53.7 13.5C54.4 9.5 58.1 7.4 64.5 7.4C71.5 7.4 75 9.9 75 15.1V26H68.5V23.5C66.9 25.4 64.2 26.6 60.4 26.6C55.4 26.6 52.5 24.4 52.5 20.9C52.5 17.2 55.4 15.4 61 15L68.2 14.5C68.2 12.6 66.9 11.5 64.1 11.5C61.9 11.5 60.6 12.2 60.2 13.5Z M68.2 18L62.9 18.4C60.4 18.6 59.3 19.2 59.3 20.5C59.3 21.7 60.5 22.4 62.5 22.4C65.7 22.4 68.2 20.9 68.2 18.6Z"/></svg></a>
+  <a class="brand" href="../" aria-label="Lyra homepage"><img src="../lyra.svg" width="36" height="36" alt=""><svg viewBox="0 0 82 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d=" M1 1H8.5V20H20V26H1Z"/> <path fill="currentColor" fill-rule="evenodd" transform="translate(6 0)" d=" M10 8H17.5L23.2 20.2L28.5 8H36L26.4 28.3C24.4 32.5 22.1 34 16.8 34H12V29H16.1C18.3 29 19 28.5 19.6 26.8Z M37 8H43.7V12C45.2 8.9 48.1 7.4 53 7.6V13.6C47.5 13 44 14.7 44 19.5V26H37Z M53.7 13.5C54.4 9.5 58.1 7.4 64.5 7.4C71.5 7.4 75 9.9 75 15.1V26H68.5V23.5C66.9 25.4 64.2 26.6 60.4 26.6C55.4 26.6 52.5 24.4 52.5 20.9C52.5 17.2 55.4 15.4 61 15L68.2 14.5C68.2 12.6 66.9 11.5 64.1 11.5C61.9 11.5 60.6 12.2 60.2 13.5Z M68.2 18L62.9 18.4C60.4 18.6 59.3 19.2 59.3 20.5C59.3 21.7 60.5 22.4 62.5 22.4C65.7 22.4 68.2 20.9 68.2 18.6Z"/></svg></a>
   <nav aria-label="Site navigation">
-    <a href="../install-apple-music-linux/" aria-current="page">Installation</a>
+    <a href="../#features">Features</a>
+    <a href="../install-apple-music-linux/" aria-current="page">Install guide</a>
     <a href="../apple-music-lossless-linux/">Lossless audio</a>
-    <a href="https://github.com/vekhyat/lyra">Source</a>
+    <a href="https://github.com/vekhyat/lyra" class="github">GitHub <span aria-hidden="true">↗</span></a>
   </nav>
 </header>
 <main class="guide wrap">
   <div class="intro">
-    <h1>Install Lyra for Apple Music on Ubuntu, Fedora or Arch Linux</h1>
-    <p><a href="../">Lyra</a> is a free, unofficial Apple Music app for Linux. The installer works on Ubuntu 24.04 or later, Fedora, Arch Linux, Linux Mint and CachyOS.</p>
+    <h1>Install Lyra on Linux</h1>
+    <p><a href="../">Lyra</a> runs on x86_64 Linux desktops with PipeWire, including Ubuntu 24.04 or later, Fedora, Arch Linux, Linux Mint and CachyOS. You’ll need an Apple Music subscription to stream music.</p>
   </div>
   <nav class="contents" aria-label="On this page">
+    <strong>On this page</strong>
     <a href="#installer">Terminal</a>
     <a href="#appimage">AppImage</a>
     <a href="#arch">Arch package</a>
@@ -63,21 +65,22 @@
   <div class="prose">
     <section id="installer">
       <h2>Install from a terminal</h2>
-      <p>You need an Apple Music subscription and an x86_64 computer running PipeWire. To check your audio setup, run this command and look for <code>PipeWire</code> in the output.</p>
+      <p>To check whether your desktop uses PipeWire, run the command below and look for <code>PipeWire</code> in the output.</p>
       <pre><code>pactl info | grep "Server Name"</code></pre>
       <p>Run the <a href="https://github.com/vekhyat/lyra/blob/main/install.sh">install script</a> as your regular user.</p>
       <div class="command">
         <code id="cmd">curl -fsSL https://raw.githubusercontent.com/vekhyat/lyra/main/install.sh | bash</code>
         <button type="button" data-copy="cmd" aria-live="polite" hidden>Copy</button>
       </div>
-      <p>The script checks the download against the release's SHA-256 checksum. It installs <code>lyra</code> and <code>lyra-cli</code> under <code>~/.local</code> and adds Lyra to your app menu.</p>
+      <p>The script checks the download against the release's SHA-256 checksum. It installs Lyra under <code>~/.local</code> and adds it to your app menu.</p>
+      <p>Open Lyra from the menu or run <code>lyra-desktop</code> for the desktop window. Both <code>lyra</code> and <code>lyra-cli</code> start the terminal player. If the window is already open, either command controls it.</p>
       <p>On ARM64, you'll need to <a href="https://github.com/vekhyat/lyra/blob/main/android/aarch64/README.md">build Lyra from source</a>. ARM64 support is experimental.</p>
     </section>
     <section id="appimage">
       <h2>Run the AppImage</h2>
-      <p>On x86_64 you can run Lyra without opening a terminal.</p>
+      <p>Use the AppImage to open the desktop player without a terminal.</p>
       <ol>
-        <li>Get the <code>.AppImage</code> file from <a href="https://github.com/vekhyat/lyra/releases/latest">Lyra's latest release</a>.</li>
+        <li>Download the file ending in <code>-x86_64.AppImage</code> from <a href="https://github.com/vekhyat/lyra/releases/latest">Lyra's latest release</a>.</li>
         <li>Right-click the file and open Properties. Allow it to run as a program.</li>
         <li>Double-click the AppImage to start Lyra.</li>
       </ol>
@@ -97,7 +100,7 @@ makepkg -si</code></pre>
         <li>In Settings, select <strong>Apple Music account</strong>. Enter your Apple ID and password.</li>
         <li>If prompted, type the six-digit code from your trusted Apple device.</li>
       </ol>
-      <p>Play a song to <a href="../apple-music-lossless-linux/">check the audio quality</a>.</p>
+      <p>Play a song and click the format badge to <a href="../apple-music-lossless-linux/">check the audio quality</a>. Press <kbd>L</kbd> to see lyrics or <kbd>F</kbd> for full-screen Now Playing.</p>
     </section>
     <section id="update">
       <h2>Update Lyra</h2>
