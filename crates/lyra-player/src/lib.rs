@@ -1081,6 +1081,9 @@ impl NativePlayback {
             return Ok(estimated);
         }
         let superseded = || self.is_superseded(stamp);
+        let Some((renditions, replay)) = self.settle(id, renditions, replay, superseded) else {
+            return Ok(estimated);
+        };
         let query_devices = || lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok();
         let needs_devices =
             lock(&self.settings).device.is_some() || renditions.track.codec() == Some(Codec::Atmos);
@@ -1685,7 +1688,7 @@ fn open_with_refresh<T>(
     + 'static,
     mut open: impl FnMut(Renditions) -> Option<lyra_stream::Result<T>>,
 ) -> Option<Result<T>> {
-    let desired = renditions.desired;
+    let (request, desired) = (renditions.request, renditions.desired);
     let expired = renditions.track.is_expired();
     let resolver = match replay {
         // Its opening may still be cached, so the stream would start and then die.
@@ -1717,7 +1720,7 @@ fn open_with_refresh<T>(
         return None;
     }
     let resolved_want = track_want(&track, desired);
-    let fresh = Renditions::new(desired, resolved_want, track.clone());
+    let fresh = Renditions::new(desired, resolved_want, track.clone()).for_request(request);
     let result = open(fresh)?.map_err(stream_err);
     if result.is_ok()
         && let Ok(mut cache) = resolver.recent()
@@ -2074,6 +2077,11 @@ impl CheckedDevices {
             .or_else(|| devices.iter().find(|d| d.is_default && d.available))
     }
 
+    /// What `pref` asks for on the active sink.
+    pub(crate) fn settle(&self, target: Option<&str>, pref: PlaybackPref) -> PlaybackPref {
+        pref.for_output(self.atmos_layout(target, pref.spatial) != ChannelLayout::Stereo)
+    }
+
     pub(crate) fn atmos_layout(&self, target: Option<&str>, spatial: SpatialMode) -> ChannelLayout {
         match self.active_sink(target) {
             Some(sink) => ChannelLayout::from_sink(sink.channels, sink.kind, spatial),
@@ -2133,52 +2141,25 @@ impl NativePlayback {
             self.retire(old);
             stamp
         };
-        let pref = self.pref_for_output(pref, || {
-            self.track_gen.load(Ordering::Acquire) != stamp.track
-        });
-        let id = track.id.clone();
-        let resolver = self.resolver();
-        let clear_resolving = |e| {
-            let mut state = lock(&self.state);
-            if self.track_gen.load(Ordering::Acquire) == stamp.track {
-                *state = PlaybackState::Idle;
-            }
-            Err(e)
-        };
-        let (want, resolved, replay) = match resolver.resolve_cached(&id, pref) {
-            Ok(Some((resolved, cached))) => (
-                track_want(&resolved, pref),
-                resolved,
-                cached.then_some(resolver),
-            ),
-            Err(e) => return clear_resolving(e),
-            Ok(None) => {
-                let resolved = off_thread(
-                    "lyra-resolve",
-                    Some(&self.signal),
-                    || self.track_gen.load(Ordering::Acquire) != stamp.track,
-                    move |abandoned| {
-                        let track = lookup(&resolver, &id, pref, abandoned)?;
-                        let want = track_want(&track, pref);
-                        resolver
-                            .recent()?
-                            .insert((id, pref), &track, SystemTime::now());
-                        Ok((want, track, None))
-                    },
-                );
-                match resolved.map(|r| r.map_err(Error::Engine).and_then(|r| r)) {
-                    None => return Ok(StreamQuality::default()),
-                    Some(Ok(resolved)) => resolved,
-                    Some(Err(e)) => return clear_resolving(e),
+        let superseded = || self.track_gen.load(Ordering::Acquire) != stamp.track;
+        let desired = self.pref_for_output(pref, superseded);
+        let (mut resolved, replay) = match self.find(&track.id, desired, superseded, lookup) {
+            Some(Ok(found)) => found,
+            None => return Ok(StreamQuality::default()),
+            Some(Err(e)) => {
+                let mut state = lock(&self.state);
+                if !superseded() {
+                    *state = PlaybackState::Idle;
                 }
+                return Err(e);
             }
         };
-        let mut resolved = resolved;
         if resolved.is_library_file() && track.duration_ms > 0 {
             // Only the library says how long its files are.
             resolved.song.duration_ms = track.duration_ms;
         }
-        let renditions = Renditions::new(pref, want, resolved);
+        let want = track_want(&resolved, desired);
+        let renditions = Renditions::new(desired, want, resolved).for_request(pref);
         self.open(
             &track.id,
             TrackMeta::from_track(track),
@@ -2195,7 +2176,7 @@ impl NativePlayback {
         pref: PlaybackPref,
         superseded: impl FnMut() -> bool,
     ) -> PlaybackPref {
-        if !pref.dolby_atmos || !pref.spatial_only {
+        if !pref.needs_output() {
             return pref.for_output(true);
         }
         let devices = DeviceCheck::spawn(Some(&self.signal), || {
@@ -2203,8 +2184,91 @@ impl NativePlayback {
         })
         .wait(superseded);
         let target = lock(&self.settings).device.clone();
-        let layout = devices.atmos_layout(target.as_deref(), pref.spatial);
-        pref.for_output(layout != ChannelLayout::Stereo)
+        devices.settle(target.as_deref(), pref)
+    }
+
+    /// What `request` came down to for the song that is open, if it was asked for with it.
+    fn pref_in_use(&self, request: PlaybackPref) -> Option<PlaybackPref> {
+        let state = lock(&self.state);
+        let (asked, desired) = match &*state {
+            PlaybackState::Active(c) => {
+                let live = lock(&c.live);
+                (live.renditions.request, live.renditions.desired)
+            }
+            PlaybackState::Opening(o) | PlaybackState::Ended(o) => {
+                (o.renditions.request, o.renditions.desired)
+            }
+            PlaybackState::Idle | PlaybackState::Resolving { .. } => return None,
+        };
+        (asked == request).then_some(desired)
+    }
+
+    /// The track of `id` for `pref`: from the caches, or looked up on its own thread. The
+    /// resolver comes with a cached one, whose address may have expired. None once superseded.
+    fn find(
+        &self,
+        id: &str,
+        pref: PlaybackPref,
+        superseded: impl Fn() -> bool,
+        lookup: impl FnOnce(&Resolver, &str, PlaybackPref, &AtomicBool) -> Result<StreamTrack>
+        + Send
+        + 'static,
+    ) -> Option<Result<(StreamTrack, Option<Resolver>)>> {
+        let resolver = self.resolver();
+        match resolver.resolve_cached(id, pref) {
+            Ok(Some((track, cached))) => return Some(Ok((track, cached.then_some(resolver)))),
+            Err(e) => return Some(Err(e)),
+            Ok(None) => {}
+        }
+        let id = id.to_owned();
+        let found = off_thread(
+            "lyra-resolve",
+            Some(&self.signal),
+            superseded,
+            move |abandoned| {
+                let track = lookup(&resolver, &id, pref, abandoned)?;
+                resolver
+                    .recent()?
+                    .insert((id, pref), &track, SystemTime::now());
+                Ok((track, None))
+            },
+        )?;
+        Some(found.map_err(Error::Engine).and_then(|r| r))
+    }
+
+    /// Picks the rendition again when the output changed since the song was looked up. A song
+    /// that cannot be looked up now plays as it is. None once superseded.
+    fn settle(
+        &self,
+        id: &str,
+        mut renditions: Renditions,
+        replay: Option<Resolver>,
+        superseded: impl Fn() -> bool,
+    ) -> Option<(Renditions, Option<Resolver>)> {
+        let request = renditions.request;
+        let desired = self.pref_for_output(request, &superseded);
+        if superseded() {
+            return None;
+        }
+        if desired == renditions.desired {
+            return Some((renditions, replay));
+        }
+        renditions.desired = desired;
+        let track = &renditions.track;
+        if track.is_downloaded() || !track.song.atmos() {
+            return Some((renditions, replay));
+        }
+        match self.find(id, desired, &superseded, Resolver::lookup_pref)? {
+            Ok((track, replay)) => {
+                let want = track_want(&track, desired);
+                let settled = Renditions::new(desired, want, track).for_request(request);
+                Some((settled, replay))
+            }
+            Err(e) => {
+                log::warn!("cannot switch {id} to a rendition for this output: {e}");
+                Some((renditions, replay))
+            }
+        }
     }
 
     #[cfg(test)]
@@ -2422,7 +2486,14 @@ impl Playback for NativePlayback {
     fn prefetch(&self, upcoming: &[Track], pref: PlaybackPref) -> Result<()> {
         // Claim before reading the tokens, so changing them later supersedes this prefetch.
         let claim = self.claim_prefetch();
-        let pref = self.pref_for_output(pref, || lock(&self.resolved).generation != claim);
+        // The next song follows the open one, so it is found for the same output. Without one to
+        // follow, nothing that was queued for other settings may play while PipeWire is asked.
+        let pref = self.pref_in_use(pref).unwrap_or_else(|| {
+            if let PlaybackState::Active(c) = &*lock(&self.state) {
+                c.bridge.clear_pending();
+            }
+            self.pref_for_output(pref, || lock(&self.resolved).generation != claim)
+        });
         let offline = self.offline_mode();
         let creds = (!offline).then(|| self.tokens().ok()).flatten();
         let store = self.store.clone();
@@ -3231,6 +3302,43 @@ mod tests {
     }
 
     #[test]
+    fn a_reopened_song_gets_the_rendition_for_its_new_output() {
+        let pb = playback();
+        // Spatial Audio On renders Atmos on any output, this machine's included.
+        let request = PlaybackPref {
+            spatial_only: true,
+            ..PlaybackPref::with_spatial(QualityPref::Lossless, true, SpatialMode::On)
+        };
+        let desired = request.for_output(true);
+        let mut atmos = resolved_track();
+        atmos.media.as_mut().unwrap().file_url = "https://cdn.test/atmos".into();
+        lock(&pb.recent).insert(("1".into(), desired), &atmos, SystemTime::now());
+
+        let mut stereo = resolved_track();
+        let settle = |track: &StreamTrack| {
+            let open = Renditions::new(request.for_output(false), LOSSLESS, track.clone());
+            pb.settle("1", open.for_request(request), None, || false)
+                .unwrap()
+                .0
+        };
+        let kept = settle(&stereo);
+        assert_eq!(kept.track.media.unwrap().file_url, "");
+        stereo.song.audio_traits = vec!["atmos".into()];
+        let switched = settle(&stereo);
+        assert_eq!((switched.request, switched.desired), (request, desired));
+        assert_eq!(
+            switched.track.media.unwrap().file_url,
+            "https://cdn.test/atmos"
+        );
+        // A newer play or seek wins.
+        let open = Renditions::new(request.for_output(false), LOSSLESS, stereo);
+        assert!(
+            pb.settle("1", open.for_request(request), None, || true)
+                .is_none()
+        );
+    }
+
+    #[test]
     fn seeking_to_the_end_finishes_without_a_stream() {
         let pb = playback();
         lock(&pb.resolved)
@@ -3730,6 +3838,27 @@ mod tests {
                 false,
             ),
         ]));
+        let request = |spatial| PlaybackPref {
+            spatial_only: true,
+            ..PlaybackPref::with_spatial(QualityPref::Lossless, true, spatial)
+        };
+        for (target, spatial, atmos) in [
+            (None, SpatialMode::Auto, false),
+            (None, SpatialMode::On, true),
+            (Some("sink.headphones"), SpatialMode::Auto, true),
+            (Some("sink.headphones"), SpatialMode::Off, false),
+            (Some("sink.usb"), SpatialMode::Auto, true),
+            (Some("sink.avr51"), SpatialMode::Off, true),
+            (Some("sink.gone"), SpatialMode::Auto, false),
+        ] {
+            let settled = checked.settle(target, request(spatial));
+            assert_eq!(settled.dolby_atmos, atmos, "{target:?} {spatial:?}");
+        }
+        assert!(
+            !CheckedDevices(None)
+                .settle(None, request(SpatialMode::Auto))
+                .dolby_atmos
+        );
         // Auto: binaural on headphones, Bluetooth & USB DACs, stereo on speakers, discrete on 5.1/7.1.
         assert_eq!(
             checked.atmos_layout(None, SpatialMode::Auto),

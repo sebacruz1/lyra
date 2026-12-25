@@ -677,6 +677,11 @@ impl PlaybackPref {
         }
     }
 
+    /// Whether what to ask for depends on the output.
+    pub const fn needs_output(self) -> bool {
+        self.dolby_atmos && self.spatial_only
+    }
+
     /// What to ask for on an output that plays Atmos spatially, or only mixes it to stereo.
     pub const fn for_output(mut self, spatial: bool) -> Self {
         self.dolby_atmos &= spatial || !self.spatial_only;
