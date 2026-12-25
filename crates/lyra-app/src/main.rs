@@ -2,6 +2,19 @@
 //!
 //! `lyra --mock` runs entirely on `lyra_core::mock`. Debug builds also take Rune's headless
 //! flags (`--snap`, `--tree`, `--script`, `--scene`); see `crates/lyra-app/README.md`.
+// Windows opens a terminal beside a program that doesn't say it needs none.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+/// A folder of Lyra's settings, as people find it.
+macro_rules! settings_folder {
+    ($name:literal) => {
+        if cfg!(windows) {
+            concat!(r"%APPDATA%\lyra\", $name)
+        } else {
+            concat!("~/.config/lyra/", $name)
+        }
+    };
+}
 
 mod account;
 mod app;
@@ -46,6 +59,10 @@ fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     theme::add_bundled_fonts();
     let headless = rune::is_headless();
+    #[cfg(windows)]
+    if !headless {
+        notify::register();
+    }
     let extra = rune::extra_args();
     let mock =
         extra.iter().any(|a| a == "--mock") || (headless && !extra.iter().any(|a| a == "--real"));
@@ -123,6 +140,8 @@ fn main() {
                 .key_equivalent("mod+n".parse().expect("mod+n"))
                 .keys_first(),
         );
+    #[cfg(windows)]
+    let first_size = !launch_mini && placement.is_none();
     if let Some(p) = placement {
         app = app.window_placement(p);
     }
@@ -130,6 +149,13 @@ fn main() {
     if !headless {
         let wh_handle = handle.clone();
         app = app.on_window(move |wh| {
+            // Windows opens the default size even on a screen that is smaller. Rune keeps a
+            // resize inside the screen.
+            #[cfg(windows)]
+            if first_size {
+                wh.resize_instant(initial_size);
+                wh.center();
+            }
             let wh = wh.clone();
             wh_handle.update_if(move |s, _| {
                 s.set_window_handle(wh);

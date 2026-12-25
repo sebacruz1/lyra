@@ -139,7 +139,8 @@ impl Ticket {
         }
         let sequence = self.sequence.lock().unwrap_or_else(|e| e.into_inner());
         if sequence.get(self.name) == Some(&self.id) {
-            file.persist(self.dir.join(format!("{}.json", self.name)))?;
+            let path = self.dir.join(format!("{}.json", self.name));
+            lyra_core::persist(file, &path)?;
         }
         Ok(())
     }

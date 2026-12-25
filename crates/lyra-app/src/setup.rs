@@ -9,7 +9,6 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
@@ -17,11 +16,18 @@ use std::{
     time::Duration,
 };
 
+#[cfg(unix)]
+use std::process::{Command, Stdio};
+
 #[cfg(target_arch = "aarch64")]
 const MANIFEST: &str = include_str!("../../../android/fairplay-libs-aarch64.lock");
 #[cfg(not(target_arch = "aarch64"))]
 const MANIFEST: &str = include_str!("../../../android/fairplay-libs.lock");
+#[cfg(unix)]
 const STUBS: [&str; 3] = ["libandroid.so", "libOpenSLES.so", "libdl.so"];
+/// lyra-bionic does without them.
+#[cfg(windows)]
+const STUBS: [&str; 0] = [];
 /// The largest library is ~14 MiB.
 const MAX_BYTES: u64 = 64 << 20;
 const WORKERS: usize = 4;
@@ -262,6 +268,7 @@ pub fn install(progress: &Progress) -> Result<(), String> {
         .collect();
     let srcs: Vec<&str> = sources().collect();
     fetch_libraries(agent(), &srcs, &dest, &todo, progress, env_proxy_outcome())?;
+    #[cfg(unix)]
     install_stubs()?;
     if installed() {
         Ok(())
@@ -384,7 +391,8 @@ fn cap_timeout(configured: Option<Duration>, cap: Duration) -> Option<Duration> 
     Some(configured.map_or(cap, |d| d.min(cap)))
 }
 
-/// Asks the first source for every file's size, so the bar can show bytes from the start.
+/// Asks the first source for every file's size, so the bar can show bytes from the start. The
+/// total stays unknown unless every size is known.
 fn sizes(
     agent: &ureq::Agent,
     sources: &[&str],
@@ -412,20 +420,27 @@ fn sizes(
             .call()
         {
             Ok(r) => Ok((r.status() == 200)
-                .then(|| r.body().content_length())
+                // The answer has no body, so only the header knows the size.
+                .then(|| {
+                    r.headers()
+                        .get("content-length")?
+                        .to_str()
+                        .ok()?
+                        .parse()
+                        .ok()
+                })
                 .flatten()
                 .filter(|len| *len <= MAX_BYTES)),
             Err(_) => Err(()),
         }
     };
 
+    let total = AtomicU64::new(0);
     match probe(todo[0].1) {
-        Ok(Some(len)) => {
-            progress.total.fetch_add(len, Ordering::AcqRel);
-        }
+        Ok(Some(len)) => total.fetch_add(len, Ordering::AcqRel),
         Ok(None) => return SizeProbe::Skipped,
         Err(()) => return SizeProbe::Unreachable,
-    }
+    };
 
     let aborted = AtomicBool::new(false);
     run_parallel(&todo[1..], |&(_, name)| {
@@ -434,14 +449,16 @@ fn sizes(
         }
         match probe(name) {
             Ok(Some(len)) => {
-                progress.total.fetch_add(len, Ordering::AcqRel);
+                total.fetch_add(len, Ordering::AcqRel);
             }
-            Ok(None) => {}
-            Err(()) => {
+            Ok(None) | Err(()) => {
                 aborted.store(true, Ordering::Release);
             }
         }
     });
+    if !aborted.into_inner() {
+        progress.total.store(total.into_inner(), Ordering::Release);
+    }
     SizeProbe::Ok
 }
 
@@ -455,7 +472,6 @@ fn fetch_one(
     progress: &Progress,
 ) -> Result<(), DownloadError> {
     let target = dest.join(name);
-    let mut counted_total = false;
     let mut last_err = DownloadError::Transport("no download sources configured".into());
     for source in sources {
         if progress.cancelled.load(Ordering::Acquire) {
@@ -476,7 +492,6 @@ fn fetch_one(
             hash,
             progress,
             &mut kept,
-            &mut counted_total,
         );
         match result {
             Ok(()) => {
@@ -487,7 +502,7 @@ fn fetch_one(
                         .as_file()
                         .set_permissions(fs::Permissions::from_mode(0o644));
                 }
-                if part.persist(&target).is_ok() {
+                if lyra_core::persist(part, &target).is_ok() {
                     return Ok(());
                 }
                 progress.done.fetch_sub(kept, Ordering::AcqRel);
@@ -531,7 +546,6 @@ fn download(
     hash: &str,
     progress: &Progress,
     kept: &mut u64,
-    counted_total: &mut bool,
 ) -> Result<(), DownloadError> {
     let mut response = agent
         .get(url)
@@ -540,18 +554,12 @@ fn download(
     if response.status() != 200 {
         return Err(DownloadError::Status(response.status().as_u16()));
     }
-    if !*counted_total
-        && progress.total.load(Ordering::Acquire) == 0
-        && let Some(len) = response.body().content_length()
-    {
-        progress.total.fetch_add(len, Ordering::AcqRel);
-        *counted_total = true;
-    }
     let mut body = response.body_mut().as_reader();
     stream_verified(&mut body, file, hash, MAX_BYTES, progress, true, kept)
         .map_err(DownloadError::Copy)
 }
 
+#[cfg(unix)]
 /// The libandroid/libOpenSLES/libdl stubs ship beside the helper script, which copies
 /// them (or builds them with a C compiler). Every library is already current by now,
 /// so the script downloads nothing.
@@ -679,6 +687,40 @@ mod tests {
             sha256_file(&path).unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn the_whole_size_is_known_before_the_download() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let source = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for _ in 0..3 {
+                serve_http_requests(listener.accept().unwrap().0, b"0123456789");
+            }
+        });
+        let progress = Progress::default();
+        let todo = [("", "a.so"), ("", "b.so"), ("", "c.so")];
+        let probe = sizes(&test_agent(None), &[&source], &todo, &progress);
+        assert!(probe == SizeProbe::Ok);
+        assert_eq!(progress.total.load(Ordering::Acquire), 30);
+        server.join().unwrap();
+
+        // The connection fails after two answers.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let source = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                serve_http_requests(listener.accept().unwrap().0, b"0123456789");
+            }
+        });
+        let progress = Progress::default();
+        sizes(&test_agent(None), &[&source], &todo, &progress);
+        assert_eq!(
+            progress.fraction(),
+            None,
+            "a part is not shown as the whole"
+        );
+        server.join().unwrap();
     }
 
     #[test]

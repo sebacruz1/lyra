@@ -342,8 +342,7 @@ fn write_cache_at(path: &Path, token: &str, exp: u64) -> std::io::Result<()> {
     use std::io::Write;
     tmp.write_all(&body)?;
     tmp.as_file().sync_all()?;
-    tmp.persist(path).map_err(|e| e.error)?;
-    Ok(())
+    lyra_core::persist(tmp, path)
 }
 
 pub(crate) fn unix_now() -> u64 {

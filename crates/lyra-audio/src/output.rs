@@ -1,10 +1,17 @@
+// Windows uses the parts of this file that PipeWire has no say in.
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
+
 use crate::{
     Controls, Decoder, EqFilter, Equalizer, Error, GainNormalizer, Join, LoudnessMeter, Output,
     Overlap, QueuedTrack, Result, SingAlongSettings, TrackBoundary, VocalReducer,
     automix::{self, plan::MixPlan},
-    devices, lock, mixer, rates, volume,
+    lock, mixer,
 };
+#[cfg(unix)]
+use crate::{devices, rates, volume};
+#[cfg(unix)]
 use pipewire as pw;
+#[cfg(unix)]
 use pw::{
     loop_::Timeout,
     node::Node,
@@ -15,6 +22,7 @@ use pw::{
     types::ObjectType,
 };
 use rtrb::{Consumer, Producer, RingBuffer};
+#[cfg(unix)]
 use spa::{
     param::audio::{AudioFormat, AudioInfoRaw},
     pod::{Pod, Value, serialize::PodSerializer},
@@ -32,8 +40,19 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(windows)]
+#[path = "output/windows.rs"]
+#[allow(unsafe_code)]
+mod wasapi;
+#[cfg(windows)]
+pub(crate) use wasapi::Waker;
+#[cfg(windows)]
+use wasapi::render_stream;
+
 const TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(unix)]
 const NODE_NAME: &str = "lyra.audio";
+#[cfg(unix)]
 const HOLD_TIMEOUT: Duration = Duration::from_millis(250);
 /// Ring buffer capacity in seconds: absorbs FairPlay key opens, fMP4 fragment
 /// decryption bursts, and transient CDN jitter while keeping startup instant.
@@ -41,9 +60,13 @@ const BUFFER_SECONDS: usize = 4;
 const MAX_CHANNELS: usize = 8;
 
 const ERR_NONE: u8 = 0;
+#[cfg(unix)]
 const ERR_FORMAT: u8 = 1;
+#[cfg(unix)]
 const ERR_CLOCK: u8 = 2;
+#[cfg(unix)]
 const ERR_PLANE: u8 = 3;
+#[cfg(unix)]
 const ERR_UNMAPPED: u8 = 4;
 
 struct ResetOnDrop<'a, T>(&'a std::sync::Mutex<Option<T>>);
@@ -54,6 +77,7 @@ impl<T> Drop for ResetOnDrop<'_, T> {
     }
 }
 
+#[cfg(unix)]
 fn write_chunk(data: &mut spa::buffer::Data, stride: usize, chunk_size: u32) {
     let chunk = data.chunk_mut();
     *chunk.offset_mut() = 0;
@@ -304,6 +328,7 @@ enum Fed {
     },
 }
 
+#[cfg(unix)]
 fn error_message(code: u8) -> Option<&'static str> {
     match code {
         ERR_FORMAT => Some("unexpected negotiated PCM format"),
@@ -1111,15 +1136,18 @@ impl Drop for RtState {
     }
 }
 
+#[cfg(unix)]
 /// Ensures the stream disconnects (stopping RT callbacks) before its listeners drop.
 struct DisconnectGuard<'a, 'b>(&'a StreamBox<'b>);
 
+#[cfg(unix)]
 impl Drop for DisconnectGuard<'_, '_> {
     fn drop(&mut self) {
         let _ = self.0.disconnect();
     }
 }
 
+#[cfg(unix)]
 /// Direct playback destinations only. Recording clients and monitor taps
 /// are not sinks, and both stereo links normally share a single sink.
 #[derive(Default)]
@@ -1130,6 +1158,7 @@ struct Routes {
     links: HashMap<u32, (u32, u32)>,
 }
 
+#[cfg(unix)]
 impl Routes {
     fn add(&mut self, global: &GlobalObject<&spa::utils::dict::DictRef>) {
         let Some(props) = global.props else { return };
@@ -1256,6 +1285,7 @@ fn without_missing(mut output: Output, devices: &[crate::OutputDevice]) -> Outpu
 
 type Interrupted = (String, ReturnedRt);
 
+#[cfg(unix)]
 fn connect_pipewire() -> Result<(
     pw::main_loop::MainLoopRc,
     pw::context::ContextRc,
@@ -1274,6 +1304,7 @@ fn connect_pipewire() -> Result<(
     Ok((mainloop, context, core, ctrl_core))
 }
 
+#[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 fn render_stream(
     rate: u32,
@@ -1985,6 +2016,7 @@ fn render_pcm(
     count
 }
 
+#[cfg(unix)]
 fn format_pod(rate: u32, channels: u8, surround_rear_51: bool) -> Result<Vec<u8>> {
     let mut info = AudioInfoRaw::new();
     info.set_format(AudioFormat::S32LE);

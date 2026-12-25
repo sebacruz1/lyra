@@ -1,9 +1,12 @@
 //! Native stereo playback. Decoding and PipeWire each have their own worker.
 //! No Apple account, playback service, or desktop event loop is required.
-#![forbid(unsafe_code)]
+#![cfg_attr(unix, forbid(unsafe_code))]
+// Windows' audio interface is COM, which has no safe form. Only the two modules that use it may.
+#![cfg_attr(windows, deny(unsafe_code))]
 
 pub mod automix;
 mod decode;
+#[cfg_attr(windows, path = "devices_windows.rs", allow(unsafe_code))]
 mod devices;
 mod eac3;
 mod eq;
@@ -12,6 +15,7 @@ pub mod loudness;
 pub mod mixer;
 mod output;
 mod overlap;
+#[cfg(unix)]
 mod rates;
 pub mod sing_along;
 mod volume;
@@ -116,6 +120,7 @@ pub enum Error {
     Eac3(String),
     #[error("unsupported source: {0}")]
     Source(&'static str),
+    #[cfg(unix)]
     #[error("PipeWire: {0}")]
     PipeWire(#[from] pipewire::Error),
     #[error("output: {0}")]
@@ -386,7 +391,10 @@ struct Controls {
     /// The rate `submitted` counts at.
     rate: AtomicU32,
     /// PipeWire main-loop wakeup channel for instant control response (stop/pause/volume/EQ).
+    #[cfg(unix)]
     wake_tx: Mutex<Option<pipewire::channel::Sender<()>>>,
+    #[cfg(windows)]
+    wake_tx: Mutex<Option<output::Waker>>,
     /// Active decode thread, unparked on resume/stop/queue changes instead of waiting out a park timeout.
     decode_thread: Mutex<Option<thread::Thread>>,
 }
@@ -620,6 +628,7 @@ impl Controls {
     }
 
     /// Whether a song change is queued up ahead of what is playing.
+    #[cfg(unix)]
     pub(crate) fn has_pending_boundary(&self) -> bool {
         self.next_boundary_frame.load(Ordering::Acquire) != u64::MAX
     }

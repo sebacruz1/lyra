@@ -1601,6 +1601,7 @@ mod frame_tests {
         assert!(rect(&rt, "breeze-caption").is_none());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn rune_buttons_get_the_scroll_capsule_over_the_page() {
         let room = 41.0;
@@ -1615,6 +1616,7 @@ mod frame_tests {
         assert_eq!(glass[1] + glass[3] / 2.0, TOP / 2.0);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn settings_offers_the_frame_choice_only_where_it_does_something() {
         let settings = |kde, asked, trailing| {

@@ -99,8 +99,7 @@ impl Queue {
         }
         serde_json::to_writer(&mut tmp, self)?;
         tmp.as_file().sync_all()?;
-        tmp.persist(path).map_err(|e| e.error)?;
-        Ok(())
+        lyra_core::persist(tmp, path)
     }
 
     fn configure(&mut self, owner: Option<[u8; 32]>) -> bool {
@@ -476,6 +475,8 @@ mod tests {
             connection.is_some()
         });
         let (stream, _) = connection.unwrap();
+        // On Windows it takes after the listener.
+        stream.set_nonblocking(false).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(3)))
             .unwrap();

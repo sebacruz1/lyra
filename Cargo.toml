@@ -4,6 +4,7 @@ members = [
     "crates/lyra-core",
     "crates/lyra-audio",
     "crates/lyra-stream",
+    "crates/lyra-bionic",
     "crates/lyra-fairplay",
     "crates/lyra-player",
     "crates/lyra-apple",
@@ -28,6 +29,7 @@ categories = ["multimedia::audio"]
 lyra-core = { path = "crates/lyra-core" }
 lyra-apple = { path = "crates/lyra-apple" }
 lyra-stream = { path = "crates/lyra-stream" }
+lyra-bionic = { path = "crates/lyra-bionic" }
 lyra-fairplay = { path = "crates/lyra-fairplay" }
 lyra-audio = { path = "crates/lyra-audio" }
 lyra-player = { path = "crates/lyra-player" }
@@ -37,6 +39,7 @@ lyra-scrobble = { path = "crates/lyra-scrobble" }
 # Rune: pinned dev rev. Every Rune line, and every [patch.crates-io] line below, must use the
 # same URL and rev (crates/rune/README.md "Depending on Rune").
 rune = { git = "https://github.com/anomalyco/rune", rev = "c7334ad92ccd848688370863d20e89cd46e67790" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "c7334ad92ccd848688370863d20e89cd46e67790" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "c7334ad92ccd848688370863d20e89cd46e67790" }
 
 serde = { version = "1", features = ["derive"] }

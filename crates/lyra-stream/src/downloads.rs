@@ -207,8 +207,8 @@ fn atomic_write_private(
     }
     write(temp.as_file_mut())?;
     temp.as_file().sync_all()?;
-    temp.persist(path).map_err(|e| e.error)?;
-    File::open(parent)?.sync_all()?;
+    lyra_core::persist(temp, path)?;
+    crate::folder::sync(parent)?;
     Ok(())
 }
 
@@ -862,6 +862,8 @@ fn save_plain_pack(
         }
     }
     file.sync_all()?;
+    // Windows renames no folder that has an open file in it.
+    drop(file);
     let mut song = track.song;
     song.enhanced_hls = None;
     let receipt = Receipt {
@@ -883,7 +885,7 @@ fn save_plain_pack(
         fs::remove_dir_all(target)?;
     }
     fs::rename(staging.path(), target)?;
-    File::open(dir)?.sync_all()?;
+    crate::folder::sync(dir)?;
     Ok(())
 }
 
@@ -963,6 +965,8 @@ fn save_stream_pack(
         ));
     }
     file.sync_all()?;
+    // Windows renames no folder that has an open file in it.
+    drop(file);
     let Track {
         mut song,
         mut variant,
@@ -998,7 +1002,7 @@ fn save_stream_pack(
         fs::remove_dir_all(target)?;
     }
     fs::rename(staging.path(), target)?;
-    File::open(dir)?.sync_all()?;
+    crate::folder::sync(dir)?;
     Ok(())
 }
 
