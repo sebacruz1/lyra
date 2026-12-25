@@ -3347,6 +3347,7 @@ mod network_and_cache_tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
+    use std::sync::Condvar;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread;
 
@@ -3711,8 +3712,21 @@ mod network_and_cache_tests {
         let personal_json = r#"{"data":[{"id":"ra.p","type":"stations","attributes":{"name":"My Station","isLive":false,"playParams":{"format":"tracks"}}}]}"#;
         let genres_json = r#"{"data":[{"id":"sg.1","type":"station-genres","attributes":{"name":"Pop"}},{"id":"sg.2","type":"station-genres","attributes":{"name":"Rock"}}]}"#;
         let genre_stations_json = r#"{"data":[{"id":"ra.g","type":"stations","attributes":{"name":"Genre Radio","isLive":false,"playParams":{"format":"tracks"}}}]}"#;
-        let server = FakeAmp::start(move |_, path, _| {
-            thread::sleep(Duration::from_millis(120));
+        // The first four requests are answered once all of them are here, then the next two.
+        let arrived = (Mutex::new(0), Condvar::new());
+        let server = FakeAmp::start(move |_, path, seq| {
+            let together = [4, 4, 4, 4, 6, 6].get(seq).copied().unwrap_or(0);
+            let mut count = arrived.0.lock().unwrap();
+            *count += 1;
+            arrived.1.notify_all();
+            let (count, wait) = arrived
+                .1
+                .wait_timeout_while(count, Duration::from_secs(5), |n| *n < together)
+                .unwrap();
+            drop(count);
+            if wait.timed_out() {
+                return Some((500, "{}".into()));
+            }
             if path.contains("apple-music-live-radio") {
                 Some((200, live_json.into()))
             } else if path.contains("personal") {
@@ -3728,17 +3742,13 @@ mod network_and_cache_tests {
             }
         });
         let client = test_client(&server.base, "us");
-        let t0 = Instant::now();
         let radio = client.radio().unwrap();
-        let elapsed_ms = t0.elapsed().as_millis();
         assert_eq!(radio.live.len(), 1);
         assert!(radio.personal.is_some());
         assert_eq!(radio.genres.len(), 2);
         assert_eq!(radio.genres[0].stations.len(), 1);
         assert_eq!(radio.genres[1].stations.len(), 1);
         assert_eq!(server.total_requests(), 6);
-        // One after another, the six requests take 720 ms.
-        assert!(elapsed_ms < 650, "radio was not parallel: {elapsed_ms}ms");
 
         server.clear_requests();
         assert_eq!(client.radio().unwrap().genres.len(), 2);
