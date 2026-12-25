@@ -118,7 +118,6 @@ fn font_row(
         .focusable(true)
         .focus_selected(on)
         .focus_highlight(t.glass.hover)
-        .hover(t.glass.hover)
         .press(t.press)
         .on_press(move |s: &mut Lyra, tx: &mut Tx| {
             select(s, tx);
