@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-25
+
 ### Added
 - Click the volume icon or press `M` to mute, and again to go back to the same volume.
 - Settings can keep Dolby Atmos for outputs that make it spatial. With "Only with surround or Spatial Audio" on, Atmos plays on 5.1 and 7.1 outputs and on headphones with Headphone Spatial Audio. Stereo outputs get the quality you chose.
@@ -20,10 +22,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Bold lyrics weight works in every built-in font. It did nothing in the default one and in fonts installed with a single weight.
 - One lyrics size gives letters of about the same height in every built-in font.
 - Album and playlist covers no longer flicker or go blank for a moment when you scroll, stop scrolling or come back to the window.
-
-## [0.6.6] - 2026-12-25
-
-### Fixed
 - Songs that Apple does not offer as a stream now play, in AAC at 256 kbps. Apple only has them as a file, which Lyra can now open. You can also download them (#54, #47).
 - Downloaded Apple Music songs play in Offline Mode after you restart Lyra, in every quality. Lyra lost their keys when it closed and asked you to connect again. Songs you downloaded before this update need one more connection.
 - A late answer from Apple about the account you just left no longer signs you out of the new one.
