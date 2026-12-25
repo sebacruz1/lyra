@@ -1,8 +1,8 @@
 //! Audio quality, output device picker, equalizer, and Song "Get Info" sheet.
 
 use lyra_core::{
-    DEFAULT_VOCAL_LEVEL, EqualizerPreset, LoudnessSettings, PlayerState, QualityPref,
-    SingAlongSettings, SpatialMode, Track, TransitionMode,
+    DEFAULT_VOCAL_LEVEL, EqualizerPreset, LoudnessSettings, QualityPref, SingAlongSettings,
+    SpatialMode, Track, TransitionMode,
 };
 
 use super::{Load, Lyra};
@@ -371,8 +371,8 @@ impl Lyra {
                     }
                     Err(e) => {
                         s.output_error = Some(e.to_string());
-                        // The song was still opening, and moving it here is what failed.
-                        if play == s.play_seq && s.status.state == PlayerState::Loading {
+                        // Moving the song reopens it, so it stopped, as after a failed seek.
+                        if play == s.play_seq && s.now.is_some() {
                             s.fail_playback(Some(e.to_string()));
                         }
                     }

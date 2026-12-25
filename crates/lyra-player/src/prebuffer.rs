@@ -620,7 +620,7 @@ impl Prebuffer {
             want: head.want,
             downloaded,
             sound_check,
-            renditions: head.renditions,
+            renditions: head.renditions.for_request(self.request()),
             download: Some(download),
             layout,
             cancels: b_cancels,
