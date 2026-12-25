@@ -83,6 +83,9 @@ button:hover, .button:hover { text-decoration: underline; text-underline-offset:
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sung .w {
     display: inline-block;
+    /* Give the gradient room for descenders and overhanging letters without moving the words. */
+    padding: 0.1em;
+    margin: -0.1em;
     color: #999; -webkit-text-fill-color: transparent;
     background: linear-gradient(90deg, #fff 44%, #999 56%) 0 0 / 230% 100%;
     background-clip: text;
