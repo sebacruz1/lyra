@@ -1006,6 +1006,13 @@ impl Lyra {
         (count, skipped)
     }
 
+    /// Closes the lyrics options and font menus whose page or panel went away, by key or by
+    /// remote, so that they don't open again by themselves.
+    pub fn close_hidden_menus(&mut self) {
+        self.lyrics_options_open = crate::ui::lyrics_options::is_shown(self);
+        self.font_menu = self.font_menu.filter(|menu| menu.is_shown(self));
+    }
+
     /// Applies the active custom theme's suggested accent color when defined.
     pub fn apply_theme_default_accent(&mut self, tx: &mut rune::Tx) {
         let Some(rgb) = self.active_custom_theme().and_then(|p| p.default_accent) else {

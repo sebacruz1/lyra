@@ -36,10 +36,10 @@ Used in: crates/lyra-app/assets/fonts, which `lyra` embeds.
 
 Notice of modification: scripts/build-fonts.sh made these from the original fonts. It kept the Latin, Greek and Cyrillic letters, fixed the optical size of two of them, removed the hinting and renamed them.
 
-- Sans.ttf, from Inter: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
-- Serif.ttf, from Source Serif 4: Copyright 2014 The Source Serif 4 Project Authors (https://github.com/adobe-fonts/source-serif)
+- Sans.ttf, from Inter: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- Serif.ttf, from Source Serif 4: © 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'
 - Poetic.ttf, from Playfair Display: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
-- Editorial.ttf, from Cormorant Garamond: Copyright 2015 the Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+- Editorial.ttf, from Cormorant Garamond: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
 - Display.ttf, from Outfit: Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 - Script.ttf, from Caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
 - Rounded.ttf, from Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)

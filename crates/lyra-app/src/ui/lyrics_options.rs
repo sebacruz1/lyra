@@ -24,6 +24,11 @@ fn anchor(s: &Lyra) -> Option<&'static str> {
     }
 }
 
+/// Whether the options are open over lyrics that are still on screen.
+pub fn is_shown(s: &Lyra) -> bool {
+    s.lyrics_options_open && anchor(s).is_some()
+}
+
 /// Opens the options. While Sing-Along is lowering the vocals, it shows a lit microphone.
 pub fn button(key: &str, s: &Lyra, ink: Color, lit: Color, t: Theme) -> El {
     let singing = s.sing_along.enabled && !s.status.sing_along_bypassed;
@@ -380,5 +385,51 @@ mod tests {
         live.show(2.0);
         assert_eq!(live.thumb.get()[0], VOCALS_W - VOCALS_THUMB);
         assert_eq!(live.percent.get().as_ref(), "100%");
+    }
+
+    #[test]
+    fn the_font_list_fits_the_miniplayer_takes_arrow_keys_and_closes_with_the_lyrics() {
+        let mut s = playing_with_lyrics(Arc::new(MockPlayback::default()));
+        s.panel = Panel::None;
+        s.volume = 0.5;
+        s.mini.active = true;
+        s.mini.style = crate::ui::mini::MiniStyle::Strip;
+        s.mini.panel = Panel::Lyrics;
+        let (w, h) = crate::ui::mini::STRIP_DRAWER_SIZE;
+        let mut rt = Runtime::new(s, crate::ui::view, (w, h), Env::default());
+        rt.on_key = Some(crate::keys::on_key);
+        rt.frame(0.0);
+        rt.frame(0.5);
+        rt.click("mini-lyrics-options");
+        rt.frame(1.0);
+        rt.click("lyrics-options-font-menu");
+        rt.frame(1.5);
+        rt.frame(2.0);
+        let [_, y, _, list_h] = rt.presented("font-list").unwrap().0;
+        assert!(y >= 0.0 && y + list_h <= h, "{y} + {list_h} is outside {h}");
+
+        let press = |rt: &mut Runtime<Lyra>, key| {
+            rt.key(rune::KeyEvent {
+                key,
+                mods: rune::Mods::default(),
+            });
+        };
+        press(&mut rt, rune::Key::Down);
+        press(&mut rt, rune::Key::Down);
+        rt.frame(2.1);
+        assert_eq!(rt.state.volume, 0.5, "arrows move through the list");
+        assert_eq!(rt.state.lyrics_font, theme::LyricsFont::Sans);
+        press(&mut rt, rune::Key::Enter);
+        rt.frame(2.2);
+        assert_ne!(rt.state.lyrics_font, theme::LyricsFont::Sans);
+        assert_eq!(rt.state.font_menu, None);
+
+        rt.click("lyrics-options-font-menu");
+        rt.frame(3.0);
+        rt.update(|s, tx| s.toggle_lyrics(tx));
+        rt.frame(4.0);
+        assert!(rt.find("font-list").is_none());
+        rt.state.close_hidden_menus();
+        assert!(rt.state.font_menu.is_none() && !rt.state.lyrics_options_open);
     }
 }

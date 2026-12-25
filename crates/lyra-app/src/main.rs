@@ -190,6 +190,7 @@ fn poll(s: &mut Lyra, t: f64, tx: &mut Tx) -> bool {
         s.load_custom_fonts(tx, false);
         changed = true;
     }
+    s.close_hidden_menus();
     changed |= s.drain_search();
     changed |= s.drain_art();
     changed |= s.tick(t, tx);

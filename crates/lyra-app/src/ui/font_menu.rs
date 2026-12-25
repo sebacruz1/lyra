@@ -5,7 +5,7 @@ use rune::{Align, El, ScrollSpec, Side, Tx, col, el, row, text};
 use crate::app::{Lyra, Page};
 use crate::icons;
 use crate::theme::{InterfaceFont, LyricsFont, Theme};
-use crate::ui::kit;
+use crate::ui::{kit, lyrics_options};
 
 /// Which dropdown is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,9 +31,9 @@ impl FontMenu {
         }
     }
 
-    fn is_shown(self, s: &Lyra) -> bool {
+    pub fn is_shown(self, s: &Lyra) -> bool {
         match self {
-            Self::LyricsOptions => s.lyrics_options_open,
+            Self::LyricsOptions => lyrics_options::is_shown(s),
             Self::Interface | Self::Lyrics => s.page == Page::Settings && !s.fullscreen,
         }
     }
@@ -178,9 +178,12 @@ pub fn popover(s: &Lyra, t: Theme) -> Option<El> {
         .w(204.0)
         .max_h(LIST_MAX_H)
         .padding(5.0)
+        .shrink()
+        .min_h(0.0)
+        .focus_group()
         .scroll(ScrollSpec::default());
     let list = rows.into_iter().fold(list, |list, row| list.child(row));
-    Some(kit::anchored_popover(
+    let popover = kit::anchored_popover(
         list,
         "font-list",
         Some(title),
@@ -192,5 +195,7 @@ pub fn popover(s: &Lyra, t: Theme) -> Option<El> {
         Some((0.08, 0.97)),
         t,
         |s| s.font_menu = None,
-    ))
+    );
+    // The MiniPlayer has no room for all of it. There it gets shorter and scrolls.
+    Some(popover.anchored_fit(menu.key(), Side::Bottom, Align::End, 4.0))
 }
