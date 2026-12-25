@@ -365,6 +365,8 @@ impl Lyra {
                         if let Some(devices) = list {
                             s.output_devices = Load::Ready(devices);
                         }
+                        // The next song may need another rendition here too.
+                        s.prefetch();
                     }
                     Err(e) => s.output_error = Some(e.to_string()),
                 }

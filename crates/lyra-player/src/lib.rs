@@ -1084,6 +1084,7 @@ impl NativePlayback {
         let Some((renditions, replay)) = self.settle(id, renditions, replay, superseded) else {
             return Ok(estimated);
         };
+        let duration = Duration::from_millis(renditions.track.duration_ms());
         let query_devices = || lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok();
         let needs_devices =
             lock(&self.settings).device.is_some() || renditions.track.codec() == Some(Codec::Atmos);
@@ -1273,6 +1274,7 @@ impl NativePlayback {
             .then(|| prebuffer::take_head(&self.resolved, id, renditions.desired))
             .flatten();
         let mut warmup_cancel = None;
+        let request = renditions.request;
         let attempt = |mut renditions: Renditions| {
             let (agent, decryptor) = (self.agent.clone(), fairplay.decryptor());
             // Dropping this cancels key warm-ups even on a rejected first attempt.
@@ -1281,7 +1283,10 @@ impl NativePlayback {
             let head = head.take();
             let run = move || {
                 let (want, track, renditions, dl, warmup) = match head {
-                    Some(h) => (h.want, h.track, h.renditions, Some(h.download), h.warmup),
+                    Some(h) => {
+                        let renditions = h.renditions.for_request(request);
+                        (h.want, h.track, renditions, Some(h.download), h.warmup)
+                    }
                     None => {
                         let (want, track) =
                             renditions.pick_start(&agent, Meter::global().estimate());
@@ -2179,12 +2184,16 @@ impl NativePlayback {
         if !pref.needs_output() {
             return pref.for_output(true);
         }
-        let devices = DeviceCheck::spawn(Some(&self.signal), || {
-            lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok()
-        })
-        .wait(superseded);
+        let devices = self.checked_devices(superseded);
         let target = lock(&self.settings).device.clone();
         devices.settle(target.as_deref(), pref)
+    }
+
+    fn checked_devices(&self, superseded: impl FnMut() -> bool) -> CheckedDevices {
+        DeviceCheck::spawn(Some(&self.signal), || {
+            lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok()
+        })
+        .wait(superseded)
     }
 
     /// What `request` came down to for the song that is open, if it was asked for with it.
@@ -2246,16 +2255,25 @@ impl NativePlayback {
         superseded: impl Fn() -> bool,
     ) -> Option<(Renditions, Option<Resolver>)> {
         let request = renditions.request;
-        let desired = self.pref_for_output(request, &superseded);
+        if !request.needs_output() {
+            return Some((renditions, replay));
+        }
+        let devices = self.checked_devices(&superseded);
         if superseded() {
             return None;
         }
+        // Without an answer from PipeWire, stay with what was picked before.
+        if devices.0.is_none() && request.spatial != SpatialMode::On {
+            return Some((renditions, replay));
+        }
+        let target = lock(&self.settings).device.clone();
+        let desired = devices.settle(target.as_deref(), request);
         if desired == renditions.desired {
             return Some((renditions, replay));
         }
-        renditions.desired = desired;
         let track = &renditions.track;
         if track.is_downloaded() || !track.song.atmos() {
+            renditions.desired = desired;
             return Some((renditions, replay));
         }
         match self.find(id, desired, &superseded, Resolver::lookup_pref)? {
@@ -2299,14 +2317,19 @@ impl NativePlayback {
         pref: PlaybackPref,
         resolve: impl Fn(&str, PlaybackPref) -> Result<StreamTrack> + Send + 'static,
     ) -> Result<()> {
-        let claim = self.claim_prefetch();
+        let claim = self.claim_prefetch(false);
         self.spawn_prefetch(claim, upcoming, pref, resolve)
     }
 
     /// Supersedes every earlier prefetch: only the newest one stores its tracks.
-    fn claim_prefetch(&self) -> u64 {
+    /// `forget` also drops the next song that was found.
+    fn claim_prefetch(&self, forget: bool) -> u64 {
         let mut cache = lock(&self.resolved);
         cache.generation += 1;
+        if forget {
+            cache.next = None;
+            cache.head = None;
+        }
         cache.generation
     }
 
@@ -2484,14 +2507,16 @@ impl Playback for NativePlayback {
     }
 
     fn prefetch(&self, upcoming: &[Track], pref: PlaybackPref) -> Result<()> {
-        // Claim before reading the tokens, so changing them later supersedes this prefetch.
-        let claim = self.claim_prefetch();
         // The next song follows the open one, so it is found for the same output. Without one to
-        // follow, nothing that was queued for other settings may play while PipeWire is asked.
-        let pref = self.pref_in_use(pref).unwrap_or_else(|| {
-            if let PlaybackState::Active(c) = &*lock(&self.state) {
-                c.bridge.clear_pending();
-            }
+        // follow, nothing found for other settings may play while PipeWire is asked.
+        let in_use = self.pref_in_use(pref);
+        let ask = in_use.is_none() && pref.needs_output();
+        // Claim before reading the tokens, so changing them later supersedes this prefetch.
+        let claim = self.claim_prefetch(ask);
+        if ask && let PlaybackState::Active(c) = &*lock(&self.state) {
+            c.bridge.clear_pending();
+        }
+        let pref = in_use.unwrap_or_else(|| {
             self.pref_for_output(pref, || lock(&self.resolved).generation != claim)
         });
         let offline = self.offline_mode();
@@ -2595,7 +2620,15 @@ impl Playback for NativePlayback {
             }
             settings.device = device;
         }
-        // Pending opens read the latest target before starting the player.
+        if let PlaybackState::Opening(o) = &*state
+            && o.renditions.request.needs_output()
+        {
+            // It is being opened in the rendition for the old output.
+            let at = o.offset;
+            let seek = self.bump_seek();
+            return self.reopen(state, at, seek);
+        }
+        // Other pending opens read the latest target before starting the player.
         // An active stream keeps its target and needs to move.
         let PlaybackState::Active(c) = &mut *state else {
             return Ok(());
@@ -3587,7 +3620,7 @@ mod tests {
     #[test]
     fn late_prefetch_claim_cannot_change_the_next_track() {
         let pb = playback();
-        let old = pb.claim_prefetch();
+        let old = pb.claim_prefetch(false);
         let ok = |_: &str, _: PlaybackPref| Ok(resolved_track());
         pb.prefetch_with(&queue(&["new"]), HIGH_PREF, ok).unwrap();
         pb.spawn_prefetch(old, &queue(&["old"]), HIGH_PREF, |_, _| unreachable!())

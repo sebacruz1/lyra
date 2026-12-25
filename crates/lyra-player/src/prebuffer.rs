@@ -361,10 +361,9 @@ impl Prebuffer {
             }
         }
 
-        // Playing it as a new song looks it up again for this output.
-        if !self.suits_output(desired, target_device.as_deref()) {
-            *failed_promote = Some(generation);
-            return None;
+        // Left alone, it starts as a new song, which looks it up again for this output.
+        if !self.suits_output(&track, desired, target_device.as_deref()) {
+            return Some(Duration::from_secs(1));
         }
 
         let promoted = if track.is_library_file() {
@@ -450,14 +449,15 @@ impl Prebuffer {
         lock(&self.live).renditions.request
     }
 
-    /// Whether the next song was picked for the output that plays now. It can differ since the
-    /// playing song started, when the system default moved from headphones to speakers.
-    fn suits_output(&self, desired: PlaybackPref, target: Option<&str>) -> bool {
+    /// Whether `next` was picked for the output that plays now. It can differ since the playing
+    /// song started, when the system default moved from headphones to speakers.
+    fn suits_output(&self, next: &Track, desired: PlaybackPref, target: Option<&str>) -> bool {
         let request = self.request();
-        !request.needs_output()
-            || CheckedDevices(lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok())
-                .settle(target, request)
-                == desired
+        if !request.needs_output() || next.is_downloaded() || !next.song.atmos() {
+            return true;
+        }
+        let devices = lyra_audio::output_devices_cached(DEVICE_CACHE_TTL).ok();
+        devices.is_none() || CheckedDevices(devices).settle(target, request) == desired
     }
 
     pub(crate) fn promote_library_file(
