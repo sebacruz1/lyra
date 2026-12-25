@@ -385,6 +385,7 @@ pub struct Lyra {
     pub quality_popover_open: bool,
     /// Sing-Along and text options of the lyrics view.
     pub lyrics_options_open: bool,
+    pub font_menu: Option<crate::ui::font_menu::FontMenu>,
     pub output_devices: Load<Vec<AudioOutputDevice>>,
     pub output_device: Option<String>,
     pub output_error: Option<String>,
@@ -713,6 +714,7 @@ impl Lyra {
             output_picker_open: false,
             quality_popover_open: false,
             lyrics_options_open: false,
+            font_menu: None,
             output_devices: Load::Idle,
             output_device: saved.output_device.clone(),
             output_error: None,
@@ -996,29 +998,6 @@ impl Lyra {
         let count = families.len();
         self.custom_font_families = families;
         (count, skipped)
-    }
-
-    /// Moves `step` places through the lyrics fonts (all built-in presets plus any loaded/active custom fonts).
-    pub fn cycle_lyrics_font(&mut self, step: isize, tx: &mut rune::Tx) {
-        let mut ring: Vec<crate::theme::LyricsFont> = crate::theme::LyricsFont::OPTIONS.to_vec();
-        for &fam in &self.custom_font_families {
-            let f = crate::theme::LyricsFont::Custom(fam);
-            if !ring.contains(&f) {
-                ring.push(f);
-            }
-        }
-        if let Some(fam) = self.last_custom_lyrics_font {
-            let f = crate::theme::LyricsFont::Custom(fam);
-            if !ring.contains(&f) {
-                ring.push(f);
-            }
-        }
-        let next = ring
-            .iter()
-            .position(|&f| f == self.lyrics_font)
-            .map(|i| ring[(i as isize + step).rem_euclid(ring.len() as isize) as usize])
-            .unwrap_or(crate::theme::LyricsFont::Sans);
-        self.set_lyrics_font_tx(next, tx);
     }
 
     /// Applies the active custom theme's suggested accent color when defined.
@@ -1377,6 +1356,7 @@ impl Lyra {
         self.playlist_sort_open = false;
         self.quality_popover_open = false;
         self.lyrics_options_open = false;
+        self.font_menu = None;
         if *entering != Page::Search {
             self.search_focused = false;
             self.suggestion_cursor = None;

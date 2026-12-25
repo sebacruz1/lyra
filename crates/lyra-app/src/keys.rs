@@ -126,6 +126,7 @@ pub fn on_key(s: &mut Lyra, e: &KeyEvent, tx: &mut Tx) -> bool {
         Key::Escape if s.eq_preset_menu_open => s.eq_preset_menu_open = false,
         Key::Escape if s.eq_open => s.close_equalizer(),
         Key::Escape if s.output_picker_open => s.close_output_picker(),
+        Key::Escape if s.font_menu.is_some() => s.font_menu = None,
         Key::Escape if s.lyrics_options_open => s.lyrics_options_open = false,
         Key::Escape if s.quality_popover_open => s.close_quality_popover(),
         Key::Escape if s.mini.active && s.mini.panel != Panel::None => {

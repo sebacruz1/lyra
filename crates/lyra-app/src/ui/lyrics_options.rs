@@ -5,6 +5,7 @@ use rune::{Align, Color, Drag, El, Live, LiveText, Phase, Side, Tx, col, el, row
 use crate::app::{Lyra, Panel};
 use crate::icons;
 use crate::theme::{self, LyricsSize, Theme};
+use crate::ui::font_menu::{self, FontMenu};
 use crate::ui::kit::{self, ChildOpt};
 use crate::ui::settings::switch;
 
@@ -49,14 +50,14 @@ pub fn popover(s: &Lyra, t: Theme) -> Option<El> {
         .gap(10.0)
         .child(sing_along(s, t))
         .child(kit::divider_subtle(t))
-        .child(stepper(
-            "lyrics-font",
-            "Font",
-            s.lyrics_font.label(),
-            [true, true],
-            t,
-            |s, step, tx| s.cycle_lyrics_font(step, tx),
-        ))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .child(kit::label("Font", theme::BODY, t.text))
+                .child(el().grow(1.0))
+                .child(font_menu::button(s, FontMenu::LyricsOptions, 166.0, t)),
+        )
         .child(stepper(
             "lyrics-size",
             "Size",
@@ -79,7 +80,10 @@ pub fn popover(s: &Lyra, t: Theme) -> Option<El> {
         8.0,
         Some((0.06, 0.95)),
         t,
-        |s| s.lyrics_options_open = false,
+        |s| {
+            s.lyrics_options_open = false;
+            s.font_menu = None;
+        },
     ))
 }
 
@@ -330,13 +334,14 @@ mod tests {
         assert!(pb.sing_along().enabled);
         assert!(rt.find("sing-along-slider").is_some());
 
-        rt.click("lyrics-font-next");
-        rt.frame(0.1);
+        rt.click("lyrics-options-font-menu");
+        rt.frame(0.5);
+        rt.click("lyrics-font-Serif");
+        rt.frame(0.5);
         assert_eq!(rt.state.lyrics_font, theme::LyricsFont::Serif);
-        rt.click("lyrics-font-prev");
+        assert!(rt.state.lyrics_options_open, "only the font list closes");
         rt.click("lyrics-size-next");
         rt.frame(0.1);
-        assert_eq!(rt.state.lyrics_font, theme::LyricsFont::Sans);
         assert_eq!(rt.state.lyrics_size, LyricsSize::Large);
 
         // Songs Sing-Along cannot work on say so in place of the slider.

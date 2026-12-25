@@ -135,8 +135,8 @@ steps and dependency details.
 - **Sing-Along (Beta).** Lower the vocals in real time right beside the synced lyrics
   so you can sing along. Mono and surround tracks bypass vocal reduction automatically.
 - **Fonts.** Pick from 8 lyrics fonts (Sans, Serif, Poetic, Editorial, Display, Script,
-  Rounded and Mono) and set their size and weight. Change the font of the rest of Lyra
-  too. Both accept any installed font by name, or `.ttf`, `.otf` and `.ttc` files from
+  Rounded and Mono) and set their size and weight. They all come with Lyra. Change the
+  font of the rest of Lyra too. Both accept any installed font by name, or `.ttf`, `.otf` and `.ttc` files from
   `~/.config/lyra/fonts/`.
 
 ### Themes and appearance
@@ -411,6 +411,8 @@ audio CLI.
 - [SADIE II Database](https://zenodo.org/records/10886409) (Apache-2.0, University of
   York Audio Lab) and OpenJOC (Apache-2.0): used for E-AC-3 Dolby Atmos JOC decoding
   and 7.1.4 binaural HRTF rendering. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- The bundled fonts use the SIL Open Font License. See
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
 - To report a security issue privately, follow [SECURITY.md](SECURITY.md).
 - Release notes live in [CHANGELOG.md](CHANGELOG.md).

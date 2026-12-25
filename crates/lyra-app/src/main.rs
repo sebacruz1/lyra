@@ -44,6 +44,7 @@ use ui::mini::MiniStyle;
 fn main() {
     rune::set_app_id(lyra_core::DESKTOP_ID);
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    theme::add_bundled_fonts();
     let headless = rune::is_headless();
     let extra = rune::extra_args();
     let mock =
