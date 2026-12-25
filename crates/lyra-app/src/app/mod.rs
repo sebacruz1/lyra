@@ -381,6 +381,8 @@ pub struct Lyra {
     /// The status poll in flight left before the overlap was cut short.
     mix_stale: bool,
     pub volume: f32,
+    /// The last volume that was not silent, which unmuting goes back to.
+    pub unmuted_volume: f32,
     pub output_picker_open: bool,
     pub quality_popover_open: bool,
     /// Sing-Along and text options of the lyrics view.
@@ -711,6 +713,7 @@ impl Lyra {
             mix: None,
             mix_stale: false,
             volume: saved.volume.clamp(0.0, 1.0),
+            unmuted_volume: saved.unmuted_volume,
             output_picker_open: false,
             quality_popover_open: false,
             lyrics_options_open: false,

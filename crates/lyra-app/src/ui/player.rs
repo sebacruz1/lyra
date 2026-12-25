@@ -1313,7 +1313,9 @@ pub(super) fn volume_slider(
     dark: bool,
 ) -> El {
     let v = s.volume;
-    let icon_ = if v < 0.5 {
+    let icon_ = if v <= 0.0 {
+        &icons::VOLUME_MUTED
+    } else if v < 0.5 {
         &icons::VOLUME_LOW
     } else {
         &icons::VOLUME
@@ -1327,9 +1329,20 @@ pub(super) fn volume_slider(
     };
     row()
         .key("volume")
-        .gap(7.0)
+        .gap(4.0)
         .center_y()
-        .child(ic(icon_, 14.0, icon_color))
+        .child(
+            button_box(
+                "mute",
+                20.0,
+                20.0,
+                6.0,
+                if v > 0.0 { "Mute" } else { "Unmute" },
+            )
+            .hover(track_color)
+            .on_press(|s: &mut Lyra| s.toggle_mute())
+            .child(ic(icon_, 14.0, icon_color)),
+        )
         .child(
             el().key("vol-hit")
                 .w(w)
@@ -3219,5 +3232,22 @@ mod tests {
         assert_eq!(rt.state.queue.station_user_queued(), 0);
         assert!(rt.state.queue.station_remaining() > 0);
         assert!(rt.find("clear-queue").is_none());
+    }
+
+    #[test]
+    fn the_volume_icon_mutes_and_brings_the_volume_back() {
+        let mut app = Lyra::new(Backend::mock(), Saved::default());
+        app.sync = true;
+        app.boot();
+        app.volume = 0.6;
+        let mut rt = Runtime::new(app, crate::ui::view, (1280.0, 800.0), Env::default());
+        rt.frame(0.0);
+        rt.frame(0.5);
+        rt.click("mute");
+        rt.frame(0.1);
+        assert_eq!(rt.state.volume, 0.0);
+        rt.click("mute");
+        rt.frame(0.1);
+        assert_eq!(rt.state.volume, 0.6);
     }
 }

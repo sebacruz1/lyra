@@ -848,8 +848,21 @@ impl Lyra {
         false
     }
 
+    pub fn toggle_mute(&mut self) {
+        if self.volume > 0.0 {
+            self.unmuted_volume = self.volume;
+            self.set_volume(0.0);
+        } else {
+            self.set_volume(self.unmuted_volume);
+        }
+        self.save_soon();
+    }
+
     pub fn set_volume(&mut self, v: f32) {
         self.volume = v.clamp(0.0, 1.0);
+        if self.volume > 0.0 {
+            self.unmuted_volume = self.volume;
+        }
         let vol = (self.volume * 100.0).round() as u8;
         self.spawn(
             "volume",
@@ -1781,6 +1794,10 @@ mod tests {
         s.nudge_volume(0.05);
         assert!((s.volume - 1.0).abs() < f32::EPSILON);
         s.nudge_volume(-0.25);
+        assert!((s.volume - 0.75).abs() < 0.001);
+        s.toggle_mute();
+        assert_eq!(s.volume, 0.0);
+        s.toggle_mute();
         assert!((s.volume - 0.75).abs() < 0.001);
 
         let song = Track {

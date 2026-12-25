@@ -211,8 +211,8 @@ steps and dependency details.
 - **Keyboard and mouse shortcuts.** Press `Space` to play or pause, `F` for full-screen
   Now Playing, `L` to toggle lyrics, `/` or `Ctrl+F` to search, `Ctrl+L` to jump to the
   current song's album, `Left` and `Right` to seek 10 seconds, `Ctrl+Left` and
-  `Ctrl+Right` to skip tracks, `Up` and `Down` to change volume, and mouse Back and
-  Forward side buttons to move through pages.
+  `Ctrl+Right` to skip tracks, `Up` and `Down` to change volume, `M` to mute, and
+  mouse Back and Forward side buttons to move through pages.
 
 ## Roadmap
 

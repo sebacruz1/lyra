@@ -99,6 +99,7 @@ pub fn on_key(s: &mut Lyra, e: &KeyEvent, tx: &mut Tx) -> bool {
         {
             s.toggle_lyrics(tx);
         }
+        Key::Text(t) if t.eq_ignore_ascii_case("m") && !ctrl && !e.mods.alt => s.toggle_mute(),
         Key::Left if ctrl => s.prev(),
         Key::Right if ctrl => s.next(),
         Key::Left => s.seek_by(-10_000.0),

@@ -105,6 +105,8 @@ pub enum WindowFrame {
 pub struct Saved {
     pub page: Page,
     pub volume: f32,
+    /// The volume to go back to when unmuting.
+    pub unmuted_volume: f32,
     pub autoplay: bool,
     pub listening_history: bool,
     /// Enable Last.fm scrobbling when a Last.fm account is connected.
@@ -191,6 +193,7 @@ impl Default for Saved {
         Saved {
             page: Page::Home,
             volume: 0.8,
+            unmuted_volume: 0.8,
             autoplay: true,
             listening_history: true,
             scrobble_enabled: true,
@@ -249,6 +252,7 @@ impl Lyra {
                 _ => Page::Home,
             },
             volume: self.volume,
+            unmuted_volume: self.unmuted_volume,
             autoplay: self.autoplay,
             listening_history: self.listening_history,
             scrobble_enabled: self.lastfm.enabled,
@@ -372,6 +376,7 @@ pub fn saved_from_value(value: &serde_json::Value) -> Saved {
         listening_history: field!(listening_history),
         scrobble_enabled: field!(scrobble_enabled),
         volume: field!(volume).clamp(0.0, 1.0),
+        unmuted_volume: field!(unmuted_volume).clamp(0.05, 1.0),
         quality: field!(quality),
         dolby_atmos: field!(dolby_atmos),
         atmos_spatial_only: field!(atmos_spatial_only),
