@@ -376,7 +376,7 @@ pub fn saved_from_value(value: &serde_json::Value) -> Saved {
         listening_history: field!(listening_history),
         scrobble_enabled: field!(scrobble_enabled),
         volume: field!(volume).clamp(0.0, 1.0),
-        unmuted_volume: field!(unmuted_volume).clamp(0.05, 1.0),
+        unmuted_volume: field!(unmuted_volume).clamp(0.0, 1.0),
         quality: field!(quality),
         dolby_atmos: field!(dolby_atmos),
         atmos_spatial_only: field!(atmos_spatial_only),

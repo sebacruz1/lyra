@@ -93,11 +93,11 @@ impl Lyra {
         let transition = self.transition_mode;
         let loudness_norm = self.loudness_norm;
         let sing_along = self.sing_along;
-        let vol = (self.volume * 100.0).round() as u8;
+        self.choose_volume();
         self.spawn(
             "restore audio",
             move |be| {
-                let _ = be.playback.set_volume(vol);
+                let _ = be.apply_volume();
                 let _ = be.playback.set_transition_mode(transition);
                 let _ = be.playback.set_loudness_norm(loudness_norm);
                 let _ = be.playback.set_sing_along(sing_along);
@@ -364,10 +364,6 @@ impl Lyra {
                         s.output_error = None;
                         if let Some(devices) = list {
                             s.output_devices = Load::Ready(devices);
-                        }
-                        // The new output may play Atmos spatially where the old one did not.
-                        if s.dolby_atmos && s.atmos_spatial_only {
-                            s.apply_dolby_atmos();
                         }
                     }
                     Err(e) => s.output_error = Some(e.to_string()),

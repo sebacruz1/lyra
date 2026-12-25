@@ -360,11 +360,11 @@ impl Lyra {
         self.lyric_scroll_pending = true;
         self.now = Some(track.clone());
         let playing = track.clone();
-        let volume = (self.volume * 100.0).round() as u8;
+        self.choose_volume();
         self.spawn(
             "play",
             move |be| {
-                let _ = be.playback.set_volume(volume);
+                let _ = be.apply_volume();
                 be.playback.play(&playing, pref, start_ms)
             },
             move |s, r| s.finish_play(seq, start_ms, r),
@@ -863,13 +863,13 @@ impl Lyra {
         if self.volume > 0.0 {
             self.unmuted_volume = self.volume;
         }
-        let vol = (self.volume * 100.0).round() as u8;
-        self.spawn(
-            "volume",
-            move |be| be.playback.set_volume(vol),
-            |_, _| false,
-        );
+        self.choose_volume();
+        self.spawn("volume", |be| be.apply_volume(), |_, _| false);
         self.sync_mpris();
+    }
+
+    pub(super) fn choose_volume(&self) {
+        self.be.choose_volume((self.volume * 100.0).round() as u8);
     }
 
     pub fn stop_playback(&mut self) {
@@ -1799,6 +1799,22 @@ mod tests {
         assert_eq!(s.volume, 0.0);
         s.toggle_mute();
         assert!((s.volume - 0.75).abs() < 0.001);
+
+        // The volume to go back to survives a restart, however low it is.
+        let saved = |volume, unmuted_volume| {
+            Lyra::new(
+                Backend::mock(),
+                Saved {
+                    volume,
+                    unmuted_volume,
+                    ..Saved::default()
+                },
+            )
+            .unmuted_volume
+        };
+        assert_eq!(saved(0.0, 0.01), 0.01);
+        assert_eq!(saved(0.3, 0.8), 0.3);
+        assert_eq!(saved(0.0, 0.0), 0.8);
 
         let song = Track {
             id: "t9".into(),

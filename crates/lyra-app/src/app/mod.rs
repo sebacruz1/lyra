@@ -713,7 +713,10 @@ impl Lyra {
             mix: None,
             mix_stale: false,
             volume: saved.volume.clamp(0.0, 1.0),
-            unmuted_volume: saved.unmuted_volume,
+            unmuted_volume: [saved.volume, saved.unmuted_volume]
+                .into_iter()
+                .find(|v| *v > 0.0)
+                .unwrap_or(0.8),
             output_picker_open: false,
             quality_popover_open: false,
             lyrics_options_open: false,
