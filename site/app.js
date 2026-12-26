@@ -60,6 +60,8 @@ function setupPlayer(bar) {
   };
 
   const sync = () => {
+    // demo.js uses the bar for the song while the sound is on.
+    if (bar.classList.contains("song")) return;
     const progress = Math.min(1, Math.max(0, scrollY / extent));
     root.style.setProperty("--progress", progress);
     if (document.activeElement !== seek || !seek.matches(":active")) seek.value = Math.round(progress * 1000);

@@ -10,6 +10,7 @@
 <link rel="icon" href="lyra.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="demo/demo.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lyra">
 <meta property="og:title" content="Lyra | Lossless Apple Music for Linux and Windows">
@@ -56,7 +57,8 @@
 </script>
 <meta name="theme-color" content="#101322">
 <script src="app.js" type="module"></script>
-<script src="previews.js" type="module"></script>
+<script src="demo/demo.js" type="module"></script>
+<link rel="preconnect" href="https://is1-ssl.mzstatic.com">
 </head>
 <body class="home">
 <section class="hero" data-track="Overview">
@@ -84,72 +86,47 @@
       <p class="alt">Also available for Windows 10 and 11. Lyra is free, open source and unofficial. You'll need an Apple Music subscription.</p>
     </div>
     <div class="gallery">
-      <a class="zoom" id="enlarge" href="images/home-dark.webp" aria-label="Enlarge the Lyra screenshot">
-        <img id="screen" src="images/home-dark.webp" width="2048" height="1280" fetchpriority="high" alt="Home with Top Picks for You, Recently Played and synced lyrics">
-      </a>
-      <div class="views" role="group" aria-label="App screenshots" hidden>
-        <button type="button" aria-pressed="true" data-view="home-dark">Home</button>
-        <button type="button" aria-pressed="false" data-view="now-playing" data-alt="Full-screen synced lyrics beside the cover of Currents by Tame Impala">Now Playing</button>
-        <button type="button" aria-pressed="false" data-view="artist" data-alt="Tame Impala's artist page and top songs">Artists</button>
-        <button type="button" aria-pressed="false" data-view="home-light" data-alt="Currents by Tame Impala in light mode">Light mode</button>
+      <div class="demo" data-demo="home">
+        <img class="still" src="images/home-dark.webp" width="2048" height="1280" fetchpriority="high" alt="Lyra's Home page with Top Picks for You, Recently Played and synced lyrics">
       </div>
+      <div class="views" role="group" aria-label="Views of the app" hidden>
+        <button type="button" aria-pressed="true" data-view="home">Home</button>
+        <button type="button" aria-pressed="false" data-view="now">Now Playing</button>
+        <button type="button" aria-pressed="false" data-view="artist">Artists</button>
+        <button type="button" aria-pressed="false" data-view="light">Light mode</button>
+      </div>
+      <p class="hint">Try it here. Click the speaker to hear Apple's 30-second previews. <button type="button" data-expand="home" hidden>Open full size</button></p>
     </div>
   </div>
 </section>
 <main>
-<section class="wrap block feature library" id="features" data-track="Library">
-  <div>
-    <h2>Find the songs you saved</h2>
+<section class="wrap block" id="features" data-track="Library">
+  <h2>Find the songs you saved</h2>
+  <div class="thirds">
     <p>Search your library as you type, even offline. Switch to the Apple Music catalog to find new releases and see which ones you already have.</p>
-    <h3>Playlists that update themselves</h3>
-    <p>Build a Smart Playlist (Beta) for lossless and Hi-Res Lossless tracks. Lyra adds new songs as they match your rules.</p>
-    <h3>Download for offline listening</h3>
-    <p>Save songs, albums and playlists. In Offline Mode (Beta), most Apple Music downloads play for about four hours. Downloads of your own iCloud uploads have no time limit.</p>
+    <div>
+      <h3>Playlists that update themselves</h3>
+      <p>Build a Smart Playlist (Beta) for lossless and Hi-Res Lossless tracks. Lyra adds new songs as they match your rules.</p>
+    </div>
+    <div>
+      <h3>Download for offline listening</h3>
+      <p>Save songs, albums and playlists. In Offline Mode (Beta), most Apple Music downloads play for about four hours. Downloads of your own iCloud uploads have no time limit.</p>
+    </div>
   </div>
-  <a class="zoom" href="images/smart-playlist.webp" aria-label="Enlarge the Smart Playlist">
-    <img class="shot" src="images/smart-playlist.webp" width="2048" height="1280" loading="lazy" alt="Smart Playlist rules for genre, release year and lossless audio in Lyra">
-  </a>
+  <div class="demo" data-demo="library">
+    <img class="still" src="images/smart-playlist.webp" width="2048" height="1280" loading="lazy" alt="A Smart Playlist of lossless songs in Lyra">
+  </div>
+  <p class="hint">Search for a song, or click Edit Rules to change what the playlist collects. <button type="button" data-expand="library" hidden>Open full size</button></p>
 </section>
 <section class="wrap block lines" data-track="Lyrics">
   <div class="intro">
     <h2>Sing along, word by word</h2>
     <p>Click a line to hear it again. On stereo tracks, Sing-Along (Beta) lets you turn down the vocals. Choose from eight lyrics fonts and adjust the size and weight.</p>
   </div>
-  <img id="lyrics-still" class="shot" src="images/now-playing.webp" width="2048" height="1280" loading="lazy" alt="Full-screen synced lyrics with the current line highlighted beside Currents">
-  <div class="preview" role="group" aria-label="Silent lyrics preview" hidden>
-    <div class="record">
-      <img src="covers/record.webp" width="960" height="960" alt="">
-      <div class="song">
-        <strong>Halo</strong>
-        <span>Neon Tides · Midnight Arcade</span>
-        <small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></svg>Silent preview</small>
-      </div>
-      <div class="transport">
-        <button type="button" id="lyrics-play" aria-label="Play lyrics preview">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M6 4v16l14-8z"/><path class="i-pause" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
-        </button>
-        <span id="elapsed" aria-hidden="true">0:17</span>
-        <input id="lyrics-seek" type="range" min="0" max="44" value="17.6" step="0.1" aria-label="Lyrics preview position">
-        <span aria-hidden="true">0:44</span>
-      </div>
-    </div>
-    <div class="lyrics-window">
-      <div class="verses" role="group" aria-label="Jump to a lyric" aria-describedby="lyrics-help">
-        <button type="button">City lights in the rearview</button>
-        <button type="button">We were electric, we were new</button>
-        <button type="button" aria-label="Instrumental break">•••</button>
-        <button type="button">Hold the signal, hold it close</button>
-        <button type="button">Every frequency we chose</button>
-        <button type="button">Across the bridge before the dawn</button>
-        <button type="button">Static fading on the lawn</button>
-        <button type="button">Leave the tape running till it clears</button>
-        <button type="button">Nothing left to keep us here</button>
-        <button type="button">Through the glass the harbour wakes</button>
-        <button type="button">Quiet water as it breaks</button>
-      </div>
-    </div>
-    <span id="lyrics-help" hidden>Use the up and down arrow keys to move between lines.</span>
+  <div class="demo" data-demo="lyrics">
+    <img class="still" src="images/now-playing.webp" width="2048" height="1280" loading="lazy" alt="Full-screen synced lyrics with the current line highlighted beside Currents">
   </div>
+  <p class="hint">Click any line to jump to it. Songs play from Apple's 30-second previews, and the lyrics come from <a href="https://lrclib.net/">LRCLIB</a>. <button type="button" data-expand="lyrics" hidden>Open full size</button></p>
 </section>
 <section class="wrap block feature rates" data-track="Sound">
   <div>
@@ -161,36 +138,25 @@
     <h3>10-band equalizer</h3>
     <p>Start with a preset and adjust individual bands. Turn on Sound Check to keep the volume steady from song to song.</p>
   </div>
-  <img id="sound-still" class="shot" src="images/sound.webp" width="2048" height="1280" loading="lazy" alt="Lyra showing a 24-bit/44.1 kHz ALAC stream in the audio quality menu">
-  <div class="eq" role="group" aria-label="Equalizer preview" hidden>
-    <div class="eq-toolbar">
-      <label for="preset">Preset</label>
-      <select id="preset"></select>
-      <button type="button" id="reset">Reset</button>
-    </div>
-    <div class="bands">
-      <svg viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 120H1000" class="zero"/>
-        <path id="curve"/>
-      </svg>
-    </div>
-    <div class="eq-note">Silent preview <span>Gain in dB</span></div>
+  <div class="demo free" data-demo="sound">
+    <img class="still" src="images/sound.webp" width="2048" height="1280" loading="lazy" alt="Lyra showing a 24-bit/44.1 kHz ALAC stream in the audio quality menu">
   </div>
 </section>
 <section class="wrap block duo" data-track="Controls" aria-label="Other ways to play music">
   <div>
     <h2>MiniPlayer</h2>
     <p>Press <kbd>Ctrl+Alt+M</kbd> for a small window with cover art and lyrics, or switch it to a strip of playback controls.</p>
-    <a class="zoom" href="images/miniplayer.webp">
-      <img class="shot" src="images/miniplayer.webp" width="801" height="801" loading="lazy" alt="MiniPlayer with the cover of Currents">
-    </a>
+    <div class="demo free" data-demo="mini">
+      <img class="still" src="images/miniplayer.webp" width="801" height="801" loading="lazy" alt="MiniPlayer with the cover of Currents">
+    </div>
   </div>
   <div>
     <h2>Terminal player</h2>
     <p>Run <code>lyra</code> to browse and play music in the terminal (Beta). If the desktop app is open, the terminal controls it. Run <code>lyra-desktop</code> to open the window.</p>
-    <a class="zoom" href="images/terminal.webp">
-      <img class="shot" src="images/terminal.webp" width="2400" height="1354" loading="lazy" alt="The terminal player (Beta) showing a track list and keyboard shortcuts">
-    </a>
+    <div class="demo free" data-demo="terminal">
+      <img class="still" src="images/terminal.webp" width="2400" height="1354" loading="lazy" alt="The terminal player (Beta) showing a track list and keyboard shortcuts">
+    </div>
+    <p class="hint">Click the terminal, then use the keys shown at the bottom.</p>
   </div>
 </section>
 <section class="wrap block" data-track="Appearance">
@@ -207,18 +173,8 @@
       <button type="button" class="theme" data-theme-name="gruvbox" aria-pressed="false">Gruvbox Dark</button>
       <button type="button" class="theme" data-theme-name="solarized" aria-pressed="false">Solarized Dark</button>
     </div>
-    <div class="mock" role="img" aria-label="Preview of the library and playback controls">
-      <div class="side"><b>Lyra</b><span>Home</span><span>Radio</span><span>Albums</span><span>Songs</span><span class="on">Playlists</span></div>
-      <div class="body">
-        <strong>Playlists</strong>
-        <div class="tiles">
-          <div class="tile"><img src="covers/record-small.webp" width="320" height="320" loading="lazy" alt=""><b>Vinyl</b></div>
-          <div class="tile"><img src="covers/microphone.webp" width="320" height="320" loading="lazy" alt=""><b>Live sessions</b></div>
-          <div class="tile"><img src="covers/drums.webp" width="320" height="320" loading="lazy" alt=""><b>Drums</b></div>
-          <div class="tile"><img src="covers/violin.webp" width="320" height="320" loading="lazy" alt=""><b>Strings</b></div>
-        </div>
-      </div>
-      <div class="mini"><img src="covers/record-small.webp" width="240" height="240" loading="lazy" alt=""><div><b>Vinyl</b></div><em></em><small>ALAC · 24-bit/192 kHz</small></div>
+    <div class="demo" data-demo="themes">
+      <img class="still" src="images/albums.webp" width="2048" height="1280" loading="lazy" alt="Albums in Lyra">
     </div>
   </div>
 </section>
@@ -274,7 +230,7 @@
 </main>
 <footer>
   <div class="wrap">
-    <p>Lyra is an unofficial Apple Music client. Apple Inc. does not make, support or endorse Lyra. Apple Music is a trademark of Apple Inc.</p>
+    <p>Lyra is an unofficial Apple Music client. Apple Inc. does not make, support or endorse Lyra. Apple Music is a trademark of Apple Inc. Song previews and artwork are provided courtesy of iTunes.</p>
     <nav aria-label="Project links">
       <a href="https://github.com/vekhyat/lyra/blob/main/LICENSE">MIT license</a>
       <a href="https://github.com/vekhyat/lyra/blob/main/CHANGELOG.md">What's new</a>
@@ -282,8 +238,8 @@
     </nav>
   </div>
 </footer>
-<dialog id="screenshot" aria-label="Lyra screenshot">
-  <form method="dialog"><button type="submit" aria-label="Close screenshot">×</button></form>
+<dialog id="expanded" aria-label="Lyra demo">
+  <form method="dialog"><button type="submit" aria-label="Close">×</button></form>
 </dialog>
 <div class="playbar" role="group" aria-label="Page navigation" hidden>
   <img class="thumb" src="covers/record-small.webp" width="44" height="44" alt="">
@@ -293,6 +249,7 @@
     <button type="button" id="play" aria-label="Start auto-scroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
     <button type="button" id="next" aria-label="Go to the next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6v12l9-6zM12 6v12l9-6z"/></svg></button>
   </div>
+  <button type="button" id="sound" hidden></button>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Scroll position">
   <a class="button get" href="#install">Install Lyra</a>
 </div>
