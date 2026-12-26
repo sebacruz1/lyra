@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
 - Lyra now runs on Windows 10 (version 1809 or later) and Windows 11 on x64 PCs. The installer adds Lyra to the Start menu for your account.
 
