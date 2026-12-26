@@ -304,16 +304,16 @@ time { font-variant-numeric: tabular-nums; color: var(--t2); }
 :is(.lw, .mini) .column > button:hover { color: var(--t2); }
 .column [aria-current] { color: var(--lit) !important; }
 @media (forced-colors: none) {
-  .column [aria-current] span {
+  .lyrics:not(.line-only) .column [aria-current] span {
     --edge: calc(var(--p, 0) * (100% + 0.88em) - 0.44em);
     -webkit-text-fill-color: transparent; background: linear-gradient(90deg, var(--lit) calc(var(--edge) - 0.44em), var(--dim) calc(var(--edge) + 0.44em)); background-clip: text;
     /* Room for overhanging letters without moving the words. */
     padding: 0.12em; margin: -0.12em;
   }
 }
-.lyrics.plain .column { padding-block: 16px 40px; }
-.lyrics.plain.big .column { padding-block: 25% 30%; }
-:is(.lw, .mini) .plain .column > p { color: var(--t2); opacity: 1; filter: none; cursor: default; }
+.sync-hint { padding: 6px 8px 12px; color: var(--t2); font: 500 13px/1.4 Inter, sans-serif; }
+.line-only.big .sync-hint { font-size: 16px; }
+.line-only .column > button[aria-current] { text-shadow: 0 0 0.35em color-mix(in srgb, var(--lit) 35%, transparent); }
 .dots { display: flex; gap: 7px; padding: 8px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--t3); transition: scale 0.3s; }
 .dots.on i { background: var(--t); opacity: 0.4; }

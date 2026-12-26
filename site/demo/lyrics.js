@@ -20,14 +20,13 @@ export const type = { font: "Sans", size: "Default", weight: "Default" };
 
 const GAP = 5, HOLD = 5000;
 const songs = new Map();
-
 export function lyricsFor(track) {
-  const [id, from, , timing = {}] = excerpts[track.id] || [];
+  const [id, , cue, timing = {}] = excerpts[track.id] || [];
   if (!id) return Promise.resolve(null);
   if (!songs.has(id)) {
     const job = fetch(`https://lrclib.net/api/get/${id}`, { referrerPolicy: "no-referrer" })
       .then(reply => reply.ok ? reply.json() : Promise.reject(new Error(reply.status)))
-      .then(song => ({ lines: parse(song.syncedLyrics, timing, track.seconds), synced: from !== undefined }));
+      .then(song => ({ lines: parse(song.syncedLyrics, timing, track.seconds), estimated: cue === undefined, lineOnly: excerpts[track.id].length < 4 }));
     job.catch(() => songs.delete(id));
     songs.set(id, job);
   }
@@ -106,6 +105,7 @@ export class LyricsView {
   async load() {
     const track = this.track = current();
     this.lines = null;
+    this.host.classList.remove("line-only");
     this.host.replaceChildren();
     const song = await lyricsFor(track);
     if (!this.host || this.track !== track) return;
@@ -115,23 +115,21 @@ export class LyricsView {
       this.host.innerHTML = `<div class="empty"><b>${title}</b><span>${text}</span></div>`;
       return;
     }
-    const { lines, synced } = song;
-    this.host.classList.toggle("plain", !synced);
-    if (!synced) {
-      // The preview's place in the song is unknown, so these can't follow it.
-      const column = document.createElement("div");
-      column.className = "column";
-      column.append(...lines.map(({ text }) => Object.assign(document.createElement("p"), { textContent: text })));
-      this.host.append(column);
-      this.host.scrollTop = 0;
-      return;
-    }
+    const { lines, estimated } = song;
+    this.lineOnly = song.lineOnly;
+    this.host.classList.toggle("line-only", this.lineOnly);
     this.lines = lines;
     this.active = -2;
     const column = document.createElement("div");
     column.className = "column";
     column.role = "group";
     column.ariaLabel = "Jump to a lyric";
+    if (estimated) {
+      const hint = document.createElement("div");
+      hint.className = "sync-hint";
+      hint.textContent = "Estimated line timing";
+      column.append(hint);
+    }
     this.gaps = [];
     this.nodes = lines.map((line, i) => {
       const gapFrom = i ? lines[i - 1].end : 0;
@@ -145,13 +143,13 @@ export class LyricsView {
       const node = document.createElement("button");
       node.type = "button";
       node.dataset.line = i;
-      node.tabIndex = -1;
-      line.nodes = line.words.map((word, k) => {
+      node.tabIndex = i === 0 ? 0 : -1;
+      // Timing data is shared across panels. Keep word elements local to this view.
+      line.words.forEach((word, k) => {
         const span = document.createElement("span");
         span.textContent = word.text;
         if (k) node.append(" ");
         node.append(span);
-        return span;
       });
       column.append(node);
       return node;
@@ -182,12 +180,14 @@ export class LyricsView {
     if (!this.lines || this.host.closest("[inert]")) return false;
     const at = position(), lines = this.lines;
     let line = lines.findLastIndex(({ start }) => start <= at);
-    if (line !== this.active) this.focus(line);
-    this.paint(line, at);
 
     // The next line starts to rise a moment before it is sung.
     const ahead = lines.findLastIndex(({ start }) => start <= at + 0.23);
     const gap = this.gaps.findIndex(({ from, to }) => at + 0.1 >= from && at < to - 0.23);
+    // During an instrumental break, clear the preceding line while the dots are active.
+    if (this.lineOnly && this.gaps.some(({ from, to }) => at >= from && at < to)) line = -1;
+    if (line !== this.active) this.focus(line);
+    if (!this.lineOnly) this.paint(line, at);
     this.gaps.forEach(({ node, from, to }, i) => {
       node.classList.toggle("on", i === gap);
       if (i === gap) node.style.setProperty("--f", (at - from) / (to - from));
@@ -204,8 +204,8 @@ export class LyricsView {
   }
 
   focus(line) {
-    const old = this.lines[this.active];
-    if (old) for (const span of old.nodes) span.removeAttribute("style");
+    const old = this.nodes[this.active];
+    if (old) for (const span of old.children) span.removeAttribute("style");
     this.nodes.forEach((node, i) => {
       const distance = Math.abs(i - line);
       node.style.setProperty("--a", i === line ? 1 : line < 0 ? 0.5 : i < line ? 0.38 : 0.49);
@@ -221,7 +221,7 @@ export class LyricsView {
     const now = this.lines[line];
     if (!now) return;
     now.words.forEach((word, k) => {
-      const span = now.nodes[k], long = (word.end - word.start) * 1000;
+      const span = this.nodes[line].children[k], long = (word.end - word.start) * 1000;
       const p = Math.min(1, Math.max(0, (at - word.start) / (word.end - word.start)));
       // emphasis() in lyrics.rs: long notes lift and glow more than quick ones.
       const lift = calm.matches || p <= 0 || p >= 1 ? 0
