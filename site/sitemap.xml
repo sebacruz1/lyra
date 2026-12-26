@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://vekhyat.github.io/lyra/</loc></url>
-  <url><loc>https://vekhyat.github.io/lyra/apple-music-lossless-linux/</loc></url>
-  <url><loc>https://vekhyat.github.io/lyra/apple-music-lossless-windows/</loc></url>
-  <url><loc>https://vekhyat.github.io/lyra/install-apple-music-linux/</loc></url>
+  <url><loc>https://lyra.vekhyat.com/</loc></url>
+  <url><loc>https://lyra.vekhyat.com/apple-music-lossless-linux/</loc></url>
+  <url><loc>https://lyra.vekhyat.com/apple-music-lossless-windows/</loc></url>
+  <url><loc>https://lyra.vekhyat.com/install-apple-music-linux/</loc></url>
 </urlset>

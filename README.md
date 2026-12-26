@@ -6,7 +6,7 @@
 
 **A native, open-source Apple Music player with Hi-Res Lossless audio and synced lyrics.**
 
-[Install on Linux](#linux) · [Install on Windows](#windows) · [Website](https://vekhyat.github.io/lyra/)
+[Install on Linux](#linux) · [Install on Windows](#windows) · [Website](https://lyra.vekhyat.com/)
 
 [![Latest Release](https://img.shields.io/github/v/release/vekhyat/lyra?style=for-the-badge&color=FA233B&label=Download)](https://github.com/vekhyat/lyra/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/vekhyat/lyra/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/vekhyat/lyra/actions/workflows/ci.yml)
@@ -101,8 +101,8 @@ To update, run the latest installer. To uninstall, open **Settings → Apps** in
 
 To check what's playing, click the audio format badge in the playback bar.
 To set the right sample rate for your DAC, follow the lossless audio guide for
-[Linux](https://vekhyat.github.io/lyra/apple-music-lossless-linux/) or
-[Windows](https://vekhyat.github.io/lyra/apple-music-lossless-windows/).
+[Linux](https://lyra.vekhyat.com/apple-music-lossless-linux/) or
+[Windows](https://lyra.vekhyat.com/apple-music-lossless-windows/).
 
 ## Features
 
@@ -342,7 +342,7 @@ crates/
 android/          libhybris runtime, linker shim, Android stubs, FairPlay lockfiles
 packaging/        Windows installer, Linux desktop entry, scalable SVG icon, and Arch/CachyOS AUR PKGBUILDs
 scripts/          Build, packaging, installation, FairPlay setup, and lint scripts
-site/             Website published to vekhyat.github.io/lyra
+site/             Website published to lyra.vekhyat.com
 install.sh        One-line release installer for end users
 ```
 

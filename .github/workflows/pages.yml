@@ -1,6 +1,6 @@
 name: Website
 
-# Publishes site/ to https://vekhyat.github.io/lyra/. The screenshots and icon come from
+# Publishes site/ to https://lyra.vekhyat.com/. The screenshots and icon come from
 # assets/ and packaging/, so the README and the website always show the same images.
 on:
   push:
