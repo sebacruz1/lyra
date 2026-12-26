@@ -1074,10 +1074,14 @@ fn init(
     // SAFETY: NUL-terminated paths that outlive the call.
     let ret = unsafe { (api.hybris_backend_init)(linker.as_ptr(), lib64.as_ptr(), core.as_ptr()) };
     if ret != 0 {
+        // SAFETY: STARTED excludes another start while we copy the loader's error.
+        let why = unsafe { lossy((api.hybris_last_error)()) };
         shutdown();
-        return Err(Error::Setup(format!(
-            "the Android runtime could not start (code {ret})"
-        )));
+        return Err(Error::Setup(if why.is_empty() {
+            format!("the Android runtime could not start (code {ret})")
+        } else {
+            why
+        }));
     }
     fairplay_init(api, paths, device_info, login).inspect_err(|_| shutdown())
 }

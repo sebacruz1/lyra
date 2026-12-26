@@ -255,6 +255,7 @@ unsafe extern "C" fn hybris_backend_init(
             }
             Err(why) => {
                 log::error!("FairPlay load: {why}");
+                client::set_last_error(why);
                 -1
             }
         }

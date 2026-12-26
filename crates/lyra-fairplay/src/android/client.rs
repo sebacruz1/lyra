@@ -81,7 +81,7 @@ pub fn set_auth_callback(cb: Option<AuthCallback>, user_data: *mut c_void) {
     *lock(&AUTH) = cb.map(|cb| (cb, user_data as usize));
 }
 
-fn set_last_error(why: impl Into<String>) {
+pub(super) fn set_last_error(why: impl Into<String>) {
     let why = why.into().replace('\0', " ");
     *lock(&LAST_ERROR) = CString::new(why).ok();
 }
@@ -195,7 +195,7 @@ impl Client {
             }
         })?;
 
-        let req_ctx = request_context(apple, cfg.base_dir, &fields)?;
+        let req_ctx = save_err(request_context(apple, cfg.base_dir, &fields))?;
         let presentation = presentation(apple, &req_ctx)?;
         PRESENTATION.store(presentation.obj, Ordering::Release);
 
@@ -364,6 +364,9 @@ impl Client {
             Some(err) => {
                 let (code, what) = self.error_details(err);
                 log::warn!("Apple's sign-in failed: code {code}, {what}");
+                if why.is_empty() && what.to_ascii_lowercase().contains("certificate") {
+                    why = "TLS certificate verification failed".into();
+                }
             }
             None => log::warn!("Apple's sign-in failed: response type {kind}"),
         }
@@ -1266,6 +1269,16 @@ fn downloads_allowed(status: &StdVector) -> bool {
     matches!(state, 2 | 3)
 }
 
+const CERTIFICATES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Certificates.pem"));
+
+/// Apple opens this file under ContentBundle::resourcesPath(). Replace it atomically on
+/// every start, even when reusing a saved session or starting offline.
+fn install_certificates(base_dir: &Path) -> Result<(), String> {
+    crate::session::write_private(&base_dir.join("Certificates.pem"), CERTIFICATES).map_err(|e| {
+        format!("Could not save TLS root certificates in the Apple Music session directory: {e}")
+    })
+}
+
 fn request_context(a: &Apple, base_dir: &Path, fields: &[CString]) -> Result<SharedPtr, String> {
     #[cfg(unix)]
     let dir_cstr = |p: &Path| {
@@ -1276,9 +1289,13 @@ fn request_context(a: &Apple, base_dir: &Path, fields: &[CString]) -> Result<Sha
     let dir_cstr = |p: &Path| Ok::<_, String>(lyra_bionic::unix_path(p));
     let (mpl_db_c, base_c) = (dir_cstr(&base_dir.join("mpl_db"))?, dir_cstr(base_dir)?);
     let (mpl_db, base) = (s(&mpl_db_c), s(&base_c));
+    install_certificates(base_dir)?;
     let f: Vec<StdString<'_>> = fields.iter().map(|f| s(f)).collect();
     // SAFETY: the RequestContextConfig emplace vtable; libc++ puts the object 32 bytes in.
     let config = unsafe { emplace(a.config_block, 480, 32) };
+    // SAFETY: on both architectures the ContentBundle starts 24 bytes into a 144-byte
+    // allocation. It holds three 32-byte FilePaths and a 24-byte vector of languages.
+    let bundle = unsafe { emplace(a.content_bundle_block, 144, 24) };
     let mut ctx = SharedPtr::NULL;
     let out = leaked_slot();
     let setters = [
@@ -1292,24 +1309,42 @@ fn request_context(a: &Apple, base_dir: &Path, fields: &[CString]) -> Result<Sha
         a.config_language_identifier,
     ];
     call("request context", || {
-        // SAFETY: every string lives through the calls; the context and config live for the
-        // process.
+        // SAFETY: a writable out slot and a database path valid for the call.
+        unsafe { a.call_request_context_make_shared(&mut ctx, mpl_db.as_raw()) };
+        if ctx.is_null() {
+            return Err("Apple's libraries gave no request context".to_owned());
+        }
+        // SAFETY: FilePath is a vtable pointer and a vector. ContentBundle copies each
+        // path (storage, cache, resources) and the language vector before we destroy it.
+        // The context, config and bundle live for the process.
         unsafe {
-            a.call_request_context_make_shared(&mut ctx, mpl_db.as_raw());
+            let mut path = [0usize; 4];
+            let dir = path.as_mut_ptr().cast();
+            (a.file_path_new)(dir, base.as_raw());
+            (a.content_bundle_new)(bundle.obj, dir, dir, dir, &StdVector::EMPTY);
+            (a.file_path_destroy)(dir);
+
             (a.config_new)(config.obj);
             (a.config_base_directory)(config.obj, mpl_db.as_raw());
             for (set, val) in setters.into_iter().zip(&f) {
                 set(config.obj, val.as_raw());
             }
-            (a.request_context_manager_configure)(&ctx);
+            // cPFlag makes URLRequest verify the server certificate and hostname.
+            // init copies the bundle from the config and, on arm64, the flag too.
+            (a.config_content_bundle)(config.obj, &bundle);
+            #[cfg(target_arch = "aarch64")]
+            (a.config_cp_flag)(config.obj, 1);
+            (a.request_context_content_bundle)(ctx.obj, &bundle);
+            (a.request_context_set_cp_flag)(ctx.obj, &1);
             a.call_request_context_init(out, ctx.obj, &config);
+            if (a.request_context_cp_flag)(ctx.obj) == 0 {
+                return Err("Could not enable TLS certificate verification for Apple Music".into());
+            }
             (a.request_context_fairplay_directory)(ctx.obj, base.as_raw());
+            (a.request_context_manager_configure)(&ctx);
         }
-    })?;
-    if ctx.is_null() {
-        return Err("Apple's libraries gave no request context".into());
-    }
-    Ok(ctx)
+        Ok(ctx)
+    })?
 }
 
 fn presentation(apple: &Apple, req_ctx: &SharedPtr) -> Result<SharedPtr, String> {
@@ -1560,6 +1595,32 @@ android_fn! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_replaces_the_certificate_file_without_writing_through_links() {
+        let tmp = crate::tests::TempDir::new("tls-refresh");
+        let pem = tmp.0.join("Certificates.pem");
+        let old = tmp.0.join("old");
+        fs::write(&old, b"stale").unwrap();
+        fs::hard_link(&old, &pem).unwrap();
+
+        install_certificates(&tmp.0).unwrap();
+        assert_eq!(fs::read(old).unwrap(), b"stale");
+        let roots = fs::read(pem).unwrap();
+        assert_eq!(roots, CERTIFICATES);
+        assert!(roots.starts_with(b"-----BEGIN CERTIFICATE-----\n"));
+        assert!(roots.ends_with(b"-----END CERTIFICATE-----\n"));
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn no_request_context_when_the_certificates_cannot_be_installed() {
+        let tmp = crate::tests::TempDir::new("tls-error");
+        fs::create_dir(tmp.0.join("Certificates.pem")).unwrap();
+        // Any call into Apple before the write succeeds would abort this test.
+        let err = request_context(&Apple::fake(), &tmp.0, &[]).unwrap_err();
+        assert!(err.contains("TLS root certificates"), "{err}");
+    }
 
     #[test]
     fn licenses_survive_the_key_uri() {

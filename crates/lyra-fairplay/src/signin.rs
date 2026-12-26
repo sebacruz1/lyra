@@ -95,6 +95,16 @@ pub(crate) const SETUP_PREFIX: &str = "FairPlay setup: ";
 /// error text, matched on words because Apple's numeric codes are not readable.
 pub(crate) fn classify(raw: &str) -> Failure {
     const RULES: &[(&[&str], FailureKind, &str)] = &[
+        // "Verification failed" below normally means a wrong password.
+        (
+            &[
+                "certificate verification failed",
+                "certificate verify failed",
+                "ssl peer certificate",
+            ],
+            FailureKind::Setup,
+            "Lyra could not verify the Apple Music server certificate. Check your connection and your computer's date and time.",
+        ),
         (
             &[
                 "forgot your password",
@@ -312,6 +322,15 @@ mod tests {
         );
         assert!(code_retryable("Your code is wrong"));
         assert!(!code_retryable("Your account is locked"));
+    }
+
+    #[test]
+    fn certificate_failures_are_not_wrong_passwords_or_codes() {
+        let why = "SSL certificate verification failed";
+        let failure = classify(why);
+        assert_eq!(failure.kind, FailureKind::Setup);
+        assert!(failure.message.contains("server certificate"));
+        assert!(!code_retryable(why));
     }
 
     #[test]

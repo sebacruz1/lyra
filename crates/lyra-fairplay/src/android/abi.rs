@@ -41,7 +41,6 @@ pub struct StdVector {
 }
 
 impl StdVector {
-    #[cfg(test)]
     pub const EMPTY: StdVector = StdVector {
         begin: ptr::null_mut(),
         end: ptr::null_mut(),

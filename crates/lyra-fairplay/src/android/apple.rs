@@ -17,10 +17,11 @@ pub type DialogHandler = android_fn!(type fn(i64, *mut SharedPtr, *mut SharedPtr
 pub type CredentialsHandler = android_fn!(type fn(*mut SharedPtr, *mut SharedPtr));
 
 macro_rules! apple {
-    ($( $name:ident = $sym:literal : fn($($arg:ty),*) $(-> $ret:ty)?; )*) => {
+    ($( $(#[$attr:meta])* $name:ident = $sym:literal : fn($($arg:ty),*) $(-> $ret:ty)?; )*) => {
         pub struct Apple {
-            $( pub $name: android_fn!(type fn($($arg),*) $(-> $ret)?), )*
+            $( $(#[$attr])* pub $name: android_fn!(type fn($($arg),*) $(-> $ret)?), )*
             /// `__shared_ptr_emplace<T>` vtables, for objects built here.
+            pub content_bundle_block: *const c_void,
             pub config_block: *const c_void,
             pub dialog_response_block: *const c_void,
             pub credentials_response_block: *const c_void,
@@ -36,11 +37,13 @@ macro_rules! apple {
                 }
                 Apple {
                     $(
+                        $(#[$attr])*
                         // SAFETY: never returns, so its signature does not matter.
                         $name: unsafe {
                             std::mem::transmute::<unsafe extern "sysv64" fn(), android_fn!(type fn($($arg),*) $(-> $ret)?)>(unexpected)
                         },
                     )*
+                    content_bundle_block: std::ptr::null(),
                     config_block: std::ptr::null(),
                     dialog_response_block: std::ptr::null(),
                     credentials_response_block: std::ptr::null(),
@@ -51,6 +54,7 @@ macro_rules! apple {
             pub fn resolve(android: &Android) -> Result<Apple, String> {
                 Ok(Apple {
                     $(
+                        $(#[$attr])*
                         // SAFETY: the symbol is the function named by its mangled name, whose
                         // parameters are the ones declared here.
                         $name: unsafe {
@@ -59,6 +63,7 @@ macro_rules! apple {
                             )
                         },
                     )*
+                    content_bundle_block: android.symbol(c"_ZTVNSt6__ndk120__shared_ptr_emplaceIN13mediaplatform13ContentBundleENS_9allocatorIS2_EEEE")?,
                     config_block: android.symbol(c"_ZTVNSt6__ndk120__shared_ptr_emplaceIN17storeservicescore20RequestContextConfigENS_9allocatorIS2_EEEE")?,
                     dialog_response_block: android.symbol(c"_ZTVNSt6__ndk120__shared_ptr_emplaceIN17storeservicescore22ProtocolDialogResponseENS_9allocatorIS2_EEEE")?,
                     credentials_response_block: android.symbol(c"_ZTVNSt6__ndk120__shared_ptr_emplaceIN17storeservicescore19CredentialsResponseENS_9allocatorIS2_EEEE")?,
@@ -78,6 +83,15 @@ apple! {
     data_bytes = "_ZNK13mediaplatform4Data5bytesEv": fn(P) -> *const u8;
     data_length = "_ZNK13mediaplatform4Data6lengthEv": fn(P) -> usize;
     request_context_make_shared = "_ZNSt6__ndk110shared_ptrIN17storeservicescore14RequestContextEE11make_sharedIJRNS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEEEES3_DpOT_": fn(*mut SharedPtr, Str);
+    file_path_new = "_ZN13mediaplatform8FilePathC1ERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": fn(P, Str);
+    file_path_destroy = "_ZN13mediaplatform8FilePathD2Ev": fn(P);
+    content_bundle_new = "_ZN13mediaplatform13ContentBundleC1ERKNS_8FilePathES3_S3_RKNSt6__ndk16vectorINS4_12basic_stringIcNS4_11char_traitsIcEENS4_9allocatorIcEEEENS9_ISB_EEEE": fn(P, P, P, P, *const StdVector);
+    config_content_bundle = "_ZN17storeservicescore20RequestContextConfig16setContentBundleERKNSt6__ndk110shared_ptrIN13mediaplatform13ContentBundleEEE": fn(P, Sp);
+    #[cfg(target_arch = "aarch64")]
+    config_cp_flag = "_ZN17storeservicescore20RequestContextConfig9setCPFlagEb": fn(P, u8);
+    request_context_content_bundle = "_ZN17storeservicescore14RequestContext16setContentBundleERKNSt6__ndk110shared_ptrIN13mediaplatform13ContentBundleEEE": fn(P, Sp);
+    request_context_set_cp_flag = "_ZN17storeservicescore14RequestContext9setCPFlagERKb": fn(P, *const u8);
+    request_context_cp_flag = "_ZN17storeservicescore14RequestContext6cPFlagEv": fn(P) -> u8;
     config_new = "_ZN17storeservicescore20RequestContextConfigC2Ev": fn(P);
     config_base_directory = "_ZN17storeservicescore20RequestContextConfig20setBaseDirectoryPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": fn(P, Str);
     config_client_identifier = "_ZN17storeservicescore20RequestContextConfig19setClientIdentifierERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": fn(P, Str);

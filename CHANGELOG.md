@@ -11,6 +11,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Lyra now runs on Windows 10 (version 1809 or later) and Windows 11 on x64 PCs. The installer adds Lyra to the Start menu for your account.
 
 ### Fixed
+- Lyra verifies Apple Music server certificates during sign-in and playback.
 - Songs downloaded right after you first sign in on a computer play in Offline Mode. Apple has to allow each computer to play offline first, and on a new one Lyra asked too early and not again. The songs had no key for it until you restarted Lyra and played them once.
 - Downloads without a key get one when you open Lyra with a connection. You no longer have to play each of them once.
 
