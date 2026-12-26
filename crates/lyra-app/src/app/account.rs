@@ -42,13 +42,16 @@ fn code_digits(text: &str) -> String {
 /// An error that belongs on the code step, or `None` when the user has to sign in again.
 fn code_step_failure(msg: &str) -> Option<&'static str> {
     let m = msg.to_ascii_lowercase();
-    // Password forgotten, account locked, or terms gate: user must sign in again.
+    // Password forgotten, account locked, terms gate, or no connection to Apple: user must
+    // sign in again.
     if [
         "sign in again",
         "blocked sign-ins",
         "locked",
         "terms",
         "paused for",
+        "could not connect to apple",
+        "the connection to apple",
     ]
     .iter()
     .any(|s| m.contains(s))
@@ -1119,6 +1122,21 @@ mod tests {
         assert!(app.on_code_step());
         assert_eq!(app.settings.code_error, None);
         assert_eq!(app.settings.drm, DrmUi::NeedsCode);
+    }
+
+    #[test]
+    fn a_lost_connection_is_not_shown_as_a_wrong_code() {
+        for why in [
+            "Lyra could not connect to Apple securely. Check your connection.",
+            "could not save the certificates that protect the connection to Apple: disk full",
+        ] {
+            let (mut app, fake) = code_step_app();
+            *fake.code_result.lock().unwrap() = Some(DrmAuthStep::Failed(why.into()));
+            app.settings.code = TextEdit::new("123456");
+            app.drm_submit_code();
+            assert!(!app.on_code_step());
+            assert_eq!(app.settings.drm, DrmUi::Failed(why.into()));
+        }
     }
 
     #[test]

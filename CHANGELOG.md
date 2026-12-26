@@ -12,6 +12,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - Lyra verifies Apple Music server certificates during sign-in and playback.
+- When the sign-in request cannot reach Apple, Lyra says so instead of "Apple rejected the sign-in" or "That code didn't work".
 - Songs downloaded right after you first sign in on a computer play in Offline Mode. Apple has to allow each computer to play offline first, and on a new one Lyra asked too early and not again. The songs had no key for it until you restarted Lyra and played them once.
 - Downloads without a key get one when you open Lyra with a connection. You no longer have to play each of them once.
 

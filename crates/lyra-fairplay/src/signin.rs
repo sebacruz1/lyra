@@ -91,20 +91,13 @@ impl Failure {
 /// `Error::Setup`'s display prefix.
 pub(crate) const SETUP_PREFIX: &str = "FairPlay setup: ";
 
+/// No network, or a server whose certificate was refused. A wrong clock causes that too.
+pub(crate) const NOT_CONNECTED: &str = "Lyra could not connect to Apple securely. Check your connection and your computer's date and time, then try again.";
+
 /// Classifies Apple's own wording (from hybris_last_error) or this crate's
 /// error text, matched on words because Apple's numeric codes are not readable.
 pub(crate) fn classify(raw: &str) -> Failure {
     const RULES: &[(&[&str], FailureKind, &str)] = &[
-        // "Verification failed" below normally means a wrong password.
-        (
-            &[
-                "certificate verification failed",
-                "certificate verify failed",
-                "ssl peer certificate",
-            ],
-            FailureKind::Setup,
-            "Lyra could not verify the Apple Music server certificate. Check your connection and your computer's date and time.",
-        ),
         (
             &[
                 "forgot your password",
@@ -325,12 +318,12 @@ mod tests {
     }
 
     #[test]
-    fn certificate_failures_are_not_wrong_passwords_or_codes() {
-        let why = "SSL certificate verification failed";
-        let failure = classify(why);
+    fn a_failed_connection_is_not_a_wrong_password_or_code() {
+        let why = format!("{SETUP_PREFIX}{NOT_CONNECTED}");
+        let failure = classify(&why);
         assert_eq!(failure.kind, FailureKind::Setup);
-        assert!(failure.message.contains("server certificate"));
-        assert!(!code_retryable(why));
+        assert_eq!(failure.message, NOT_CONNECTED);
+        assert!(!code_retryable(&why));
     }
 
     #[test]

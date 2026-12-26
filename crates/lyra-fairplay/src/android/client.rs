@@ -8,6 +8,7 @@ use super::abi::{
 use super::apple::Apple;
 use super::{guarded, recovery};
 use crate::session::{OFFLINE_KEYS, keep_offline_key};
+use crate::signin::{NOT_CONNECTED, SETUP_PREFIX};
 use crate::{PREFETCH_KEY, lock};
 use lyra_stream::hls::FILE_KEY;
 use std::collections::HashMap;
@@ -23,6 +24,10 @@ type P = *mut c_void;
 
 /// `AuthenticateResponse::responseType()` of a completed sign-in.
 const SIGNED_IN: c_int = 6;
+/// `StoreErrorCondition::errorCode()` when Apple's list of server addresses has no sign-in
+/// address, usually because it did not load (8), and when the sign-in request got no answer
+/// (9). Neither says why, so a refused certificate looks the same as no network.
+const NO_CONNECTION: [c_int; 2] = [8, 9];
 /// `CredentialsResponse::ResponseType`: the dialog's first (Cancel) and second (OK) buttons.
 const CANCEL: c_int = 0;
 const SUBMIT: c_int = 2;
@@ -364,8 +369,8 @@ impl Client {
             Some(err) => {
                 let (code, what) = self.error_details(err);
                 log::warn!("Apple's sign-in failed: code {code}, {what}");
-                if why.is_empty() && what.to_ascii_lowercase().contains("certificate") {
-                    why = "TLS certificate verification failed".into();
+                if why.is_empty() && what.is_empty() && NO_CONNECTION.contains(&code) {
+                    why = format!("{SETUP_PREFIX}{NOT_CONNECTED}");
                 }
             }
             None => log::warn!("Apple's sign-in failed: response type {kind}"),
@@ -1275,7 +1280,9 @@ const CERTIFICATES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Certificat
 /// every start, even when reusing a saved session or starting offline.
 fn install_certificates(base_dir: &Path) -> Result<(), String> {
     crate::session::write_private(&base_dir.join("Certificates.pem"), CERTIFICATES).map_err(|e| {
-        format!("Could not save TLS root certificates in the Apple Music session directory: {e}")
+        format!(
+            "{SETUP_PREFIX}could not save the certificates that protect the connection to Apple: {e}"
+        )
     })
 }
 
@@ -1338,7 +1345,9 @@ fn request_context(a: &Apple, base_dir: &Path, fields: &[CString]) -> Result<Sha
             (a.request_context_set_cp_flag)(ctx.obj, &1);
             a.call_request_context_init(out, ctx.obj, &config);
             if (a.request_context_cp_flag)(ctx.obj) == 0 {
-                return Err("Could not enable TLS certificate verification for Apple Music".into());
+                return Err(format!(
+                    "{SETUP_PREFIX}could not turn on certificate checks for the connection to Apple"
+                ));
             }
             (a.request_context_fairplay_directory)(ctx.obj, base.as_raw());
             (a.request_context_manager_configure)(&ctx);
@@ -1619,7 +1628,11 @@ mod tests {
         fs::create_dir(tmp.0.join("Certificates.pem")).unwrap();
         // Any call into Apple before the write succeeds would abort this test.
         let err = request_context(&Apple::fake(), &tmp.0, &[]).unwrap_err();
-        assert!(err.contains("TLS root certificates"), "{err}");
+        assert_eq!(
+            crate::signin::classify(&err).kind,
+            crate::signin::FailureKind::Setup,
+            "{err}"
+        );
     }
 
     #[test]

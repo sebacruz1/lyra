@@ -18,6 +18,7 @@ fn certificates() {
 }
 
 fn main() {
+    println!("cargo::rerun-if-changed=build.rs");
     certificates();
     // guard.c is for signals, which Windows doesn't have: lyra-bionic has its own guard.
     if std::env::var_os("CARGO_CFG_WINDOWS").is_some() {
