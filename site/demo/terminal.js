@@ -162,6 +162,6 @@ export function mountTerminal(host) {
   new ResizeObserver(measure).observe(host);
   document.fonts.load("12px 'Lyra Mono'").then(measure);
   player.on("change", () => { if (tab === "queue" && !detail && document.activeElement !== host) selected = state.index; render(); });
-  player.watch(host, () => { status(); return false; });
+  player.watchProgress(host, status);
   measure();
 }

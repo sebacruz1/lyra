@@ -101,7 +101,7 @@ export function bindPlayer(root) {
   }
   player.on("change", sync);
   player.on("library", sync);
-  player.watch(root, () => draw());
+  player.watchProgress(root, draw);
   sync();
   return sync;
 }

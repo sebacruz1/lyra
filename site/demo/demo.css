@@ -514,7 +514,7 @@ time { font-variant-numeric: tabular-nums; color: var(--t2); }
 @media (max-width: 62rem) { .thirds { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 46rem) {
   .demo:not(.free) { aspect-ratio: 3 / 4.4; }
-  .demo:not(.free, .ready) { aspect-ratio: 8 / 5; }
+  .demo:not(.free, .ready, .pending) { aspect-ratio: 8 / 5; }
   .eq { padding: 14px; }
   .scale { display: none; }
   .deck { padding-inline: 6px; }

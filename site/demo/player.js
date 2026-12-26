@@ -139,7 +139,11 @@ async function sound() {
 }
 
 setInterval(() => {
-  if (!state.playing || source || state.loading) return;
+  if (!state.playing || state.loading) return;
+  if (!frameWindow.document.hidden) {
+    for (const view of views.values()) if (view.seen && view.progress) view.draw();
+  }
+  if (source) return;
   const at = position(), { from, to } = excerpt();
   if (at >= current().seconds) state.repeat === "one" ? settle(from) : advance();
   else if (!state.muted && at >= from && at < to - EDGE) sound();
@@ -204,19 +208,24 @@ export function setEq(change) {
   emit("eq");
 }
 
-let bins;
+let bins, edges, levels;
 /** Loudness from 0 to 1 in `count` equal steps of pitch, after the equalizer. */
 export function spectrum(count) {
   if (!source) return null;
   bins ||= new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(bins);
-  const hz = ctx.sampleRate / analyser.fftSize, low = Math.log(22), span = Math.log(22627) - low;
-  return Array.from({ length: count }, (_, i) => {
-    const a = Math.exp(low + span * i / count) / hz, b = Math.exp(low + span * (i + 1) / count) / hz;
+  if (levels?.length !== count) {
+    const hz = ctx.sampleRate / analyser.fftSize, low = Math.log(22), span = Math.log(22627) - low;
+    edges = Uint32Array.from({ length: count + 1 }, (_, i) => Math.exp(low + span * i / count) / hz);
+    levels = new Float32Array(count);
+  }
+  for (let i = 0; i < count; i++) {
     let peak = 0;
-    for (let k = Math.floor(a); k <= Math.min(bins.length - 1, Math.floor(b)); k++) peak = Math.max(peak, bins[k]);
-    return peak / 255;
-  });
+    const end = Math.min(bins.length - 1, edges[i + 1]);
+    for (let k = edges[i]; k <= end; k++) peak = Math.max(peak, bins[k]);
+    levels[i] = peak / 255;
+  }
+  return levels;
 }
 
 // ── Controls ─────────────────────────────────────────────────────────────────
@@ -365,7 +374,10 @@ export const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const views = new Map();
 const sight = new IntersectionObserver(entries => {
-  for (const { target, isIntersecting } of entries) if (views.has(target)) views.get(target).seen = isIntersecting;
+  for (const { target, isIntersecting } of entries) if (views.has(target)) {
+    const view = views.get(target);
+    view.seen = view.dirty = isIntersecting;
+  }
   tick();
 });
 let queued = false, frameWindow = window, last = 0;
@@ -374,9 +386,15 @@ function frame(now) {
   queued = false;
   const step = Math.min(0.1, (now - last) / 1000);
   last = now;
-  let busy = state.playing;
-  for (const view of views.values()) if (view.seen && view.draw(step)) busy = true;
-  if (busy && [...views.values()].some(view => view.seen)) tick();
+  let busy = false;
+  for (const view of views.values()) {
+    if (!view.seen) continue;
+    if (view.progress) {
+      if (view.dirty || !state.playing) view.draw();
+      view.dirty = false;
+    } else if (view.draw(step)) busy = true;
+  }
+  if (busy) tick();
 }
 function tick() {
   if (queued) return;
@@ -387,6 +405,11 @@ function tick() {
 export function watch(element, draw) {
   views.set(element, { draw, seen: false });
   sight.observe(element);
+}
+// Scrubbers and clocks share the existing quarter-second playback timer.
+export function watchProgress(element, draw) {
+  watch(element, draw);
+  views.get(element).progress = true;
 }
 export function unwatch(element) {
   views.delete(element);

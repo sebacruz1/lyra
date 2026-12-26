@@ -200,7 +200,7 @@ export class LyricsView {
     this.jump = false;
     this.y += (target - this.y) * (1 - Math.exp(-step / 0.15));
     this.host.scrollTop = this.y;
-    return Math.abs(target - this.y) > 0.5;
+    return state.playing || Math.abs(target - this.y) > 0.5;
   }
 
   focus(line) {
@@ -223,6 +223,8 @@ export class LyricsView {
     now.words.forEach((word, k) => {
       const span = this.nodes[line].children[k], long = (word.end - word.start) * 1000;
       const p = Math.min(1, Math.max(0, (at - word.start) / (word.end - word.start)));
+      // Only the word being sung changes on every frame.
+      if ((p === 0 || p === 1) && span.style.getPropertyValue("--p") === String(p)) return;
       // emphasis() in lyrics.rs: long notes lift and glow more than quick ones.
       const lift = calm.matches || p <= 0 || p >= 1 ? 0
         : Math.sin(Math.PI * p) ** 2 * (0.12 + 0.88 * Math.min(1, Math.max(0, (long - 160) / 750)));

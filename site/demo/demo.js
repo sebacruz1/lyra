@@ -25,10 +25,29 @@ const mount = (name, make) => {
 };
 
 const main = mount("home", node => new LyraWindow(node, { route: "home", panel: "lyrics", scheme: "dark" }));
-const songs = mount("library", node => new LyraWindow(node, { route: "smart/hires" }));
-const lyrics = mount("lyrics", node => new LyraWindow(node, { panel: "lyrics", full: true, scheme: "dark" }));
-const themed = mount("themes", node => new LyraWindow(node, { route: "albums" }));
-const windows = [main, songs, lyrics, themed];
+// Build long lists and extra lyric panels only as they approach the viewport.
+const windows = [main];
+const pending = new Map([
+  ["library", { route: "smart/hires" }],
+  ["lyrics", { panel: "lyrics", full: true, scheme: "dark" }],
+  ["themes", { route: "albums" }],
+]);
+const nearby = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) mountWindow(entry.target.dataset.demo);
+}, { rootMargin: "120px 0px" });
+function mountWindow(name) {
+  if (!pending.has(name)) return;
+  const instance = mount(name, node => new LyraWindow(node, pending.get(name)));
+  nearby.unobserve(instance.host.parentNode);
+  pending.delete(name);
+  windows.push(instance);
+}
+for (const name of pending.keys()) {
+  const box = document.querySelector(`[data-demo="${name}"]`);
+  box.classList.add("pending");
+  box.querySelector(".still")?.remove();
+  nearby.observe(box);
+}
 
 mount("sound", (node, box) => {
   node.className = "eq";
@@ -68,6 +87,7 @@ let home = null;
 for (const button of document.querySelectorAll("[data-expand]")) {
   button.hidden = false;
   button.onclick = () => {
+    mountWindow(button.dataset.expand);
     const target = windows.find(({ host }) => host.parentNode.dataset.demo === button.dataset.expand);
     home = target.host.parentNode;
     home.style.height = `${home.offsetHeight}px`;
@@ -141,7 +161,7 @@ bar.addEventListener("input", event => {
   player.seek(seek.valueAsNumber);
 }, true);
 player.on("change", syncBar);
-player.watch(bar, () => { drawBar(); return false; });
+player.watchProgress(bar, drawBar);
 syncBar();
 
 if (!player.calm.matches) player.preview();

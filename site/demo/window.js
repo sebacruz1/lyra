@@ -176,7 +176,7 @@ export class LyraWindow {
       <div class="now" hidden><div class="wash"><img data-p="art" data-size="200" alt="" referrerpolicy="no-referrer"></div>
         <header>${button("full", "chevron-down", 18, "Close Now Playing")}<span></span><div class="pill">${button("lyrics-options", "sliders", 15, "Lyrics options")}${button("bar-menu", "more", 16, "Player options")}</div>
           <div class="pill seg"><button type="button" data-do="full-tab" data-tab="lyrics">Lyrics</button><button type="button" data-do="full-tab" data-tab="queue">Playing next</button></div></header>
-        <div class="record"><img class="art" data-p="art" data-size="1000" alt="" referrerpolicy="no-referrer">
+        <div class="record"><img class="art" loading="lazy" decoding="async" data-p="art" data-size="1000" alt="" referrerpolicy="no-referrer">
           <div class="names"><b><span data-p="title"></span><span class="e" data-p="explicit">E</span></b><span><button type="button" data-do="go-artist" data-p="artist"></button> · <button type="button" data-do="go-album" data-p="album"></button></span></div>
           ${scrubber}<div class="times"><time data-p="elapsed"></time><button type="button" class="format" data-do="format"></button><time data-p="remaining"></time></div>
           ${transport(18, 30)}${volume}</div>
@@ -338,6 +338,7 @@ export class LyraWindow {
     this.now.hidden = !open;
     for (const node of [this.main, this.panelNode, ...this.host.querySelectorAll(".side, .bar, .hist, .reveal")]) node.inert = open;
     this.host.classList.toggle("is-full", open);
+    player.refresh();
     if (!open) return this.host.dispatchEvent(new CustomEvent("navigate"));
     this.tab = tab;
     for (const node of this.now.querySelectorAll("[data-tab]")) node.setAttribute("aria-pressed", node.dataset.tab === tab);
